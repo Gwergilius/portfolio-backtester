@@ -28,6 +28,9 @@
   ul { margin: 4px 0; padding-left: 18px; }
   li { margin-bottom: 3px; }
   .note { font-size: 8pt; color: #666; }
+  .final { font-size: 8.8pt; line-height: 1.35; }
+  .final li { margin-bottom: 1px; }
+  .final h3 { margin: 8px 0 3px; }
 </style>
 </head>
 <body>
@@ -84,6 +87,12 @@
 </section>
 
 <section class="page">
+  <h2>{{ t.h_brokers }}</h2>
+  {{ tables.brokers }}
+  <ul>{% for item in t.broker_notes %}<li>{{ item }}</li>{% endfor %}</ul>
+</section>
+
+<section class="final">
   <h2>{{ t.h_conclusion }}</h2>
   <ul>{% for item in t.conclusion %}<li>{{ item }}</li>{% endfor %}</ul>
   <h3>{{ t.h_checklist }}</h3>

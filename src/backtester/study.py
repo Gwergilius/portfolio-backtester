@@ -30,6 +30,7 @@ class Study:
     crosscheck: pd.DataFrame
     rf_annual: float
     hu_gov: dict
+    brokers: pd.DataFrame
 
 
 @dataclass(frozen=True)
@@ -55,18 +56,18 @@ def run_study(market: Market, config: dict) -> Study:
     runs["T-bill"] = _tbill(market, deposits_eur, eurusd, costs.fx_fee)
     runs["HU gov"], hu_gov = _government(market, deposits_huf)
 
+    brokers = _brokers(market, config, deposits_eur, eurusd, eurhuf, runs)
+
     equity = pd.DataFrame({name: (1 + run.returns).cumprod() for name, run in runs.items()})
     summary, periods = [], []
     split = pd.Timestamp(str(config["out_of_sample_start"]))
     for name, run in runs.items():
-        flows = -deposits_eur[deposits_eur > 0]
-        flows = pd.concat([flows, pd.Series([run.value.iloc[-1]], index=[calendar[-1]])])
         summary.append({
             "name": name,
             "final_value": run.value.iloc[-1],
             "final_value_mhuf": run.value.iloc[-1] * eurhuf.iloc[-1] / 1e6,
             "deposits": deposits_eur.sum(),
-            "xirr": metrics.xirr(flows),
+            "xirr": _xirr(deposits_eur, run.value),
             **metrics.performance(run.returns, rf),
             **run.extra,
             **metrics.geometric_losses(equity[name], equity["SPY"], config["loss_lambda"]),
@@ -96,7 +97,42 @@ def run_study(market: Market, config: dict) -> Study:
         crosscheck=_crosscheck(market.bars[config["crosscheck_ticker"]].reindex(calendar)),
         rf_annual=rf,
         hu_gov=hu_gov,
+        brokers=brokers,
     )
+
+
+def _xirr(deposits: pd.Series, value: pd.Series) -> float:
+    final = pd.Series([value.iloc[-1]], index=[value.index[-1]])
+    return metrics.xirr(pd.concat([-deposits[deposits > 0], final]))
+
+
+def _brokers(market: Market, config: dict, deposits_eur: pd.Series, eurusd: pd.Series, eurhuf: pd.Series, xtb: dict) -> pd.DataFrame:
+    """The same runs with IBKR's costs, next to the XTB-like results.
+
+    Government paper is not held at the broker, so it is the same in both.
+    """
+    settings = dict(config["ibkr"])
+    order_fee = settings.pop("order_fee_usd") / eurusd
+    monthly_fee = settings.pop("monthly_fee_huf") / eurhuf
+    costs = Costs(**settings)
+    ibkr = {
+        name: _simulate(market, config["tickers"], rule, deposits_eur, costs, order_fee, monthly_fee)
+        for name, rule in STRATEGIES.items()
+    }
+    ibkr["SPY"] = _simulate(market, [config["benchmark"]], signals.buy_and_hold, deposits_eur, costs, order_fee, monthly_fee)
+    ibkr["T-bill"] = _tbill(market, deposits_eur, eurusd, costs.fx_fee, monthly_fee)
+    ibkr["HU gov"] = xtb["HU gov"]
+    rows = []
+    for name, run in xtb.items():
+        row = {"name": name}
+        for broker, result in (("xtb", run), ("ibkr", ibkr[name])):
+            final = result.value.iloc[-1]
+            row[f"final_value_{broker}"] = final
+            row[f"final_value_mhuf_{broker}"] = final * eurhuf.iloc[-1] / 1e6
+            row[f"xirr_{broker}"] = _xirr(deposits_eur, result.value)
+            row[f"fees_{broker}"] = result.extra["fees"]
+        rows.append(row)
+    return pd.DataFrame(rows).set_index("name")
 
 
 def _in_eur(frame: pd.DataFrame, eurusd: pd.Series) -> pd.DataFrame:
@@ -105,12 +141,15 @@ def _in_eur(frame: pd.DataFrame, eurusd: pd.Series) -> pd.DataFrame:
     return pd.DataFrame({column: frame[column] / rate for column in ("Open", "Close", "Dividends")})
 
 
-def _simulate(market: Market, tickers: list[str], rule, deposits_eur: pd.Series, costs: Costs) -> _Run:
+def _simulate(
+    market: Market, tickers: list[str], rule, deposits_eur: pd.Series, costs: Costs,
+    order_fee: pd.Series | None = None, monthly_fee: pd.Series | None = None,
+) -> _Run:
     # Signals use the instrument's own USD quote (full history, warm-up included). The account
     # is simulated in EUR, so idle cash carries no currency risk.
     wanted = {name: rule(market.bars[name]["Close"]) for name in tickers}
     bars = {name: _in_eur(market.bars[name], market.eurusd) for name in tickers}
-    result = simulate(bars, wanted, deposits_eur, costs)
+    result = simulate(bars, wanted, deposits_eur, costs, order_fee, monthly_fee)
     value = result.value
     extra = {
         "fees": result.fees,
@@ -121,15 +160,26 @@ def _simulate(market: Market, tickers: list[str], rule, deposits_eur: pd.Series,
     return _Run(value, metrics.twr_returns(value, deposits_eur), extra)
 
 
-def _tbill(market: Market, deposits_eur: pd.Series, eurusd: pd.Series, fx_fee: float) -> _Run:
-    """USD deposits rolled at the 13-week bill rate, valued in EUR."""
+def _tbill(market: Market, deposits_eur: pd.Series, eurusd: pd.Series, fx_fee: float, monthly_fee: pd.Series | None = None) -> _Run:
+    """USD deposits rolled at the 13-week bill rate, valued in EUR.
+
+    The monthly account fee (in EUR) is taken on the first day of the next month,
+    and on the last day for the last month.
+    """
     daily = market.tbill.reindex(deposits_eur.index) / metrics.TRADING_DAYS
+    months = deposits_eur.index.to_period("M")
+    charge = pd.Series(0.0, index=deposits_eur.index)  # EUR
+    if monthly_fee is not None:
+        new_month = ~months.duplicated()
+        new_month[0] = False
+        charge = monthly_fee.shift(1, fill_value=0.0).where(new_month, 0.0)
+        charge.iloc[-1] += monthly_fee.iloc[-1]
     balance, balances = 0.0, []
-    for deposit, rate in zip(deposits_eur * eurusd, daily.shift(1, fill_value=0.0)):
-        balance = balance * (1 + rate) + deposit / (1 + fx_fee)
+    for deposit, rate, fee in zip(deposits_eur * eurusd, daily.shift(1, fill_value=0.0), charge * eurusd):
+        balance = balance * (1 + rate) + deposit / (1 + fx_fee) - fee
         balances.append(balance)
     value = pd.Series(balances, index=deposits_eur.index) / eurusd
-    fees = (deposits_eur * (1 - 1 / (1 + fx_fee))).sum()
+    fees = (deposits_eur * (1 - 1 / (1 + fx_fee))).sum() + charge.sum()
     return _Run(value, metrics.twr_returns(value, deposits_eur), {"fees": fees})
 
 

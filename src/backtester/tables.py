@@ -50,7 +50,7 @@ def fmt(value: float, kind: str, lang: str, digits: int | None = None) -> str:
         text = f"{value:,.0f}"
     if lang == "hu":
         text = text.replace(",", " ").replace(".", ",")
-    return text
+    return text.replace(" ", " ")  # a number and its unit never break across lines
 
 
 def metric_table(study: Study, keys: list[str], lang: str) -> pd.DataFrame:
@@ -80,6 +80,23 @@ def cost_table(study: Study, lang: str) -> pd.DataFrame:
     table = pd.DataFrame({name: [fmt(v, "eur", lang) for v in study.costs[name]] for name in study.costs})
     table.index = [fmt(fee, "pct", lang, digits=2) for fee in study.costs.index]
     return table
+
+
+def broker_table(study: Study, lang: str) -> pd.DataFrame:
+    """Both cost models side by side."""
+    labels = ("Final value", "Difference", "XIRR", "Costs") if lang == "en" else ("Végérték", "Különbség", "XIRR", "Költség")
+    final, difference, xirr, fees = labels
+    data = study.brokers
+    columns = {
+        f"{final} XTB": [fmt(v, "eur", lang) for v in data.final_value_xtb],
+        f"{final} IBKR": [fmt(v, "eur", lang) for v in data.final_value_ibkr],
+        difference: [fmt(v, "eur", lang) for v in data.final_value_ibkr - data.final_value_xtb],
+        f"{xirr} XTB": [fmt(v, "pct", lang) for v in data.xirr_xtb],
+        f"{xirr} IBKR": [fmt(v, "pct", lang) for v in data.xirr_ibkr],
+        f"{fees} XTB": [fmt(v, "eur", lang) for v in data.fees_xtb],
+        f"{fees} IBKR": [fmt(v, "eur", lang) for v in data.fees_ibkr],
+    }
+    return pd.DataFrame(columns, index=list(data.index))
 
 
 def crosscheck_table(study: Study, lang: str) -> pd.DataFrame:
