@@ -74,7 +74,7 @@ Minden díj és adókulcs konfigurációs paraméter, nem kódba égetett érté
 - **Elérhetőség:** ha a legjobb jelölt drágább a rendelkezésre álló pénznél, a stratégia a következő megfizethető jelöltet veszi. A jelentés mutatja, hányszor történt ez, mert torzíthatja a portfóliót az olcsóbb árfolyamú papírok felé.
 - **Végrehajtás:** a jel a döntési nap záróárából számolódik, a teljesülés a **következő nap nyitóárán**, csúszással.
 - **Készpénz:** nem kamatozik (konzervatív feltevés).
-- **Devizanem:** a számítás EUR-ban történik, a jelentés HUF-ban is mutatja a végértéket.
+- **Devizanem:** a pénz forintban áll rendelkezésre, és a vásárolt eszköz devizájára (USD vagy EUR) kell váltani, váltási költséggel. A magyar állampapírnál nincs váltási költség. A számítás EUR-ban történik, a jelentés HUF-ban is mutatja a végértéket.
 - **Árfolyamok:** [EKB referencia-árfolyamok][ecb-fx] (EUR/USD, EUR/HUF).
 
 ### Kockázati korlátok (alapértékek, konfigurálhatók)
@@ -169,7 +169,7 @@ Mindegyik ugyanazt a befizetési ütemet kapja.
 
 | # | Benchmark | Modellezés |
 |---|---|---|
-| B1 | Diszkontkincstárjegy (HUF) | EUR átváltása HUF-ra, 3 havi DKJ-hozam ([ÁKK][akk]), görgetve, a végérték vissza EUR-ra |
+| B1 | Diszkontkincstárjegy (HUF) | forintból közvetlenül, váltási díj nélkül; 3 havi DKJ-hozam ([ÁKK][akk]), görgetve, a végérték vissza EUR-ra |
 | B2 | Rövid lejáratú EUR vagy USD állampapír | 3 havi hozam ([FRED][fred-tbill] az USD-hez) |
 | B3 | S&P 500 indexkövető ETF, havi vétel | teljes hozamú sor, az ETF költséghányadával és az alapszintű osztalékadóval |
 

@@ -51,7 +51,7 @@ def run_study(market: Market, config: dict) -> Study:
     runs = {name: _simulate(market, config["tickers"], rule, deposits_eur, costs) for name, rule in STRATEGIES.items()}
     runs["SPY"] = _simulate(market, [config["benchmark"]], signals.buy_and_hold, deposits_eur, costs)
     runs["T-bill"] = _tbill(market, deposits_eur, eurusd, costs.fx_fee)
-    runs["HU gov"], hu_gov = _government(market, deposits_eur, costs.fx_fee)
+    runs["HU gov"], hu_gov = _government(market, deposits_eur)
 
     equity = pd.DataFrame({name: (1 + run.returns).cumprod() for name, run in runs.items()})
     summary, periods = [], []
@@ -130,11 +130,15 @@ def _tbill(market: Market, deposits_eur: pd.Series, eurusd: pd.Series, fx_fee: f
     return _Run(value, metrics.twr_returns(value, deposits_eur), {"fees": fees})
 
 
-def _government(market: Market, deposits_eur: pd.Series, fx_fee: float) -> tuple[_Run, dict]:
-    """EUR deposits converted to HUF, held in government paper maturing on the last day."""
+def _government(market: Market, deposits_eur: pd.Series) -> tuple[_Run, dict]:
+    """Forint savings held in government paper maturing on the last day.
+
+    The money is already in forint, so there is no conversion fee. The monthly amount is the
+    forint equivalent of the EUR figure, and the value is expressed in EUR for comparison.
+    """
     rate = market.eurhuf.reindex(deposits_eur.index)
     gross_huf = deposits_eur * rate
-    value_huf = government.held_to_maturity(gross_huf / (1 + fx_fee), market.hu_yields, deposits_eur.index[-1])
+    value_huf = government.held_to_maturity(gross_huf, market.hu_yields, deposits_eur.index[-1])
     value = value_huf / rate
     flows = pd.concat([-gross_huf[gross_huf > 0], pd.Series([value_huf.iloc[-1]], index=[deposits_eur.index[-1]])])
     forint = {
@@ -144,8 +148,7 @@ def _government(market: Market, deposits_eur: pd.Series, fx_fee: float) -> tuple
         "eurhuf_start": rate.iloc[0],
         "eurhuf_end": rate.iloc[-1],
     }
-    fees = (deposits_eur * (1 - 1 / (1 + fx_fee))).sum()
-    return _Run(value, metrics.twr_returns(value, deposits_eur), {"fees": fees}), forint
+    return _Run(value, metrics.twr_returns(value, deposits_eur), {"fees": 0.0}), forint
 
 
 def _crosscheck(bars: pd.DataFrame, cash: float = 1_000_000.0, commission: float = 0.005) -> pd.DataFrame:

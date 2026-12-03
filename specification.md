@@ -75,7 +75,7 @@ Every fee and tax rate is a configuration parameter, never hard-coded.
 - **Affordability:** if the best candidate costs more than the available cash, the strategy buys the next affordable one. The report shows how often this happened, because it can tilt the portfolio towards low-priced stocks.
 - **Execution:** the signal is computed from the closing price of the decision day, the fill happens at the **next day's opening price**, with slippage.
 - **Cash:** earns no interest (conservative assumption).
-- **Currency:** computed in EUR; the report also shows the final value in HUF.
+- **Currency:** the money is available in forint and is converted to the currency of what is bought (USD or EUR), at a cost. Hungarian government paper has no conversion cost. Computed in EUR; the report also shows the final value in HUF.
 - **Exchange rates:** [ECB reference rates][ecb-fx] (EUR/USD, EUR/HUF).
 
 ### Risk limits (defaults, configurable)
@@ -170,7 +170,7 @@ Each receives the same deposit schedule.
 
 | # | Benchmark | Modelling |
 |---|---|---|
-| B1 | Hungarian discount treasury bill, DKJ (HUF) | convert EUR to HUF, 3-month DKJ yield ([ÁKK][akk]), rolled over, final value back to EUR |
+| B1 | Hungarian discount treasury bill, DKJ (HUF) | bought directly with forint, no conversion fee; 3-month DKJ yield ([ÁKK][akk]), rolled over, final value back to EUR |
 | B2 | Short-term EUR or USD government bill | 3-month yield ([FRED][fred-tbill] for USD) |
 | B3 | S&P 500 index ETF, bought monthly | total-return series with the ETF expense ratio and fund-level dividend tax |
 
