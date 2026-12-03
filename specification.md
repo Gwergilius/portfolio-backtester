@@ -1,6 +1,7 @@
 <!-- Hyperlinks -->
-[xtb-tbsz]: https://www.xtb.com/hu/tbsz
-[xtb-tbsz-help]: https://www.xtb.com/hu/ugyfelszolgalat/tbsz-tartos-befektetesi-szamla/tbsz-tartos-befektetesi-szamla
+[ibkr-tbsz]: https://www.interactivebrokers.ie/hu/accounts/long-term-investment-accounts.php
+[ibkr-blog]: https://martincsekzsolt.hu/interactive-brokers-tbsz-szamla/
+[ibkr-errors]: https://www.interactivebrokers.com/docs/tws-api/doc/error/codes
 [ey-treaty]: https://www.ey.com/hu_hu/insights/workforce/usa-magyar-adoegyezmeny-felmondasa-ii
 [alpaca-docs]: https://docs.alpaca.markets/
 [edgar-api]: https://www.sec.gov/search-filings/edgar-application-programming-interfaces
@@ -19,19 +20,19 @@
 |---|---|
 | Type | Exam project (trading-robot development with Python), then personal use |
 | Date | 2026-12-03 |
-| Status | Approved (2026-12-03) |
+| Status | Approved (2026-12-03); broker changed from XTB to IBKR (2026-12-03) |
 | Working title | Portfolio backtester |
 
 ## 1. Goal
 
-**Core question:** if I invest a fixed amount every month (base case HUF 100,000) in US stocks, on a TBSZ account at XTB, which rule set beats government bills and an index ETF after costs and taxes?
+**Core question:** if I invest a fixed amount every month (base case HUF 100,000) in US stocks, on a TBSZ account at Interactive Brokers (IBKR), which rule set beats government bills and an index ETF after costs and taxes?
 
 TBSZ is the Hungarian long-term investment account: gains are tax-free after five years.
 
 The project delivers two things:
 
 1. **Research (backtest):** several strategies compared under identical conditions.
-2. **Use:** a periodic report on what to buy or sell, followed on Alpaca paper trading and executed by hand at XTB.
+2. **Use:** a periodic report on what to buy or sell, followed on Alpaca paper trading and executed by hand at IBKR.
 
 ### Non-goals
 
@@ -54,25 +55,29 @@ It is **not** a failure if no strategy beats the ETF. That is a usable result: b
 | Topic | Constraint | Status |
 |---|---|---|
 | Market | US stocks (Alpaca handles only these) | given |
-| Live broker | XTB, TBSZ ([product page][xtb-tbsz]) | given |
+| Live broker | IBKR, TBSZ ([product page][ibkr-tbsz]) | given; **to verify** |
 | Paper broker | Alpaca ([API][alpaca-docs]) | given |
-| Fractional shares | not available on XTB TBSZ ([support page][xtb-tbsz-help]) | per source |
-| Commission | 0% up to 100,000 EUR monthly turnover, 0.2% (min. 10 EUR) above | per source |
-| Currency conversion | 0.5% per conversion | **to verify** |
+| Fractional shares | available on TBSZ too ([blog][ibkr-blog]) | **to verify** (a single secondary source) |
+| Commission (US stocks) | tiered: USD 0.0035 per share, min. USD 0.35; fixed: USD 0.005 per share, min. USD 1 ([blog][ibkr-blog]) | **to verify** |
+| TBSZ monthly fee | HUF 2,000, commissions of the month count toward it; once for all TBSZ accounts | **to verify** |
+| First transfer to the TBSZ | at least HUF 25,000 | per source |
+| Fractional orders by API | rejected by the TWS API ([error 10243][ibkr-errors]), placed by hand | per source |
+| Notifying the tax office (NAV) | with a foreign broker it is my task, within 30 days of the first deposit | **to verify** |
+| Currency conversion | automatic conversion about 0.03%; manual conversion has a minimum fee | **to verify** (the source's figures conflict) |
 | US dividend withholding | 30%, as the tax treaty ended ([EY][ey-treaty]) | **to verify** (some sources say 15%) |
 | Hungarian tax on TBSZ | none after 5 years | per source |
 | TBSZ collection year | deposits only in the calendar year of opening, so a new account every year | per source |
 
 Every fee and tax rate is a configuration parameter, never hard-coded.
 
-**To do before going live:** open the TBSZ in January 2027 (a December opening leaves only weeks to deposit), and check XTB's current fee table, the TBSZ currency and the actual dividend withholding.
+**To do before going live:** get IBKR's confirmation that fractional shares can be bought on a TBSZ, and check the current fees, the TBSZ currency and the actual dividend withholding. Open the TBSZ in January 2027 (a December opening leaves only weeks to deposit).
 
 ## 3. Investment model
 
 - **Deposit:** on the first trading day of each month, base case HUF 100,000.
-- **Whole shares:** only whole shares can be bought. Leftover cash carries over.
+- **Fractional shares:** orders are for an amount, not a share count. A whole-share run is kept for comparison.
+- **Fees:** each month I pay the larger of the commissions and the TBSZ monthly fee; the conversion fee comes on top. At HUF 100,000 a month, HUF 2,000 is 2% of the deposit.
 - **Few orders:** at most 3 buys per decision.
-- **Affordability:** if the best candidate costs more than the available cash, the strategy buys the next affordable one. The report shows how often this happened, because it can tilt the portfolio towards low-priced stocks.
 - **Execution:** the signal is computed from the closing price of the decision day, the fill happens at the **next day's opening price**, with slippage.
 - **Cash:** earns no interest (conservative assumption).
 - **Currency:** the money is available in forint and is converted to the currency of what is bought (USD or EUR), at a cost. Hungarian government paper has no conversion cost. Computed in EUR; the report also shows the final value in HUF.
@@ -152,7 +157,7 @@ Every strategy gets the same universe, deposits, cost model and limits.
 ### Common execution rules
 
 - On a decision day sales happen first, then buys. Sale proceeds can be invested at the next decision.
-- Candidates follow in the strategy's own ranking. Each candidate gets one third of the cash, rounded down to whole shares. If that buys no share but the whole cash would, one share is bought.
+- Candidates follow in the strategy's own ranking. Each candidate gets one third of the cash, in fractional shares. The whole-share run rounds down; if that buys no share but the whole cash would, one share is bought, and an unaffordable stock is replaced by the next affordable candidate.
 - "Underweight" means a weight below 1 / (number of stocks in the universe).
 - A sale closes the whole position.
 - For S6, "stays" means two consecutive decisions.
@@ -174,7 +179,7 @@ Each receives the same deposit schedule.
 | B2 | Short-term EUR or USD government bill | 3-month yield ([FRED][fred-tbill] for USD) |
 | B3 | S&P 500 index ETF, bought monthly | total-return series with the ETF expense ratio and fund-level dividend tax |
 
-B3 uses fractional units but pays the conversion fee. This sets a stricter bar than whole-unit buying.
+B3 uses fractional shares and the same cost model as the strategies.
 
 B1 carries forint exchange-rate risk, so B2 next to it shows how much of a difference is currency effect. **B3 is the real bar:** beating government bills is not enough.
 
@@ -215,7 +220,7 @@ Every strategy and benchmark is computed **with the same function**.
 |---|---|---|
 | Decision frequency | weekly, monthly, quarterly | monthly |
 | Monthly deposit | HUF 50, 100, 200, 400 thousand | 100 thousand |
-| Share count | whole, fractional | whole |
+| Share count | fractional, whole | fractional |
 | Dividend tax | 30%, 15% | 30% |
 
 Deposits are always monthly; decision frequency changes only the pace of buying and selling. The universe is always rebuilt monthly. Instead of the full cross-product, one dimension at a time varies from the base case.
@@ -229,7 +234,7 @@ One command per decision day:
 3. writes a **report**: what to buy or sell, how many, why, at what expected cost,
 4. on request and after a separate confirmation, places the same orders on the **Alpaca paper** account.
 
-I record XTB trades by hand in a simple CSV. The system tracks the real portfolio from it and shows the difference from the paper account.
+I record IBKR trades by hand in a simple CSV. The system tracks the real portfolio from it and shows the difference from the paper account.
 
 **Note:** Alpaca paper trading does not simulate dividends, so our own records compute them.
 
@@ -260,7 +265,7 @@ data sources ──> local cache ──> universe ──> strategy ──> portf
 | `metrics` | metrics and loss functions |
 | `experiments` | run from configuration, store results |
 | `report` | tables, charts, monthly signal |
-| `live` | Alpaca paper, XTB records |
+| `live` | Alpaca paper, IBKR records |
 
 Backtest and live mode call **the same** strategy code.
 
@@ -321,7 +326,8 @@ Score normalisation (for example percentile rank), source of sector classificati
 | EDGAR field names differ between companies | field mapping and gap report in M1; a company with gaps is left out |
 | The test period is mostly a rising market | show the 2020 and 2022 declines separately |
 | Many variants tried, a random "winner" | held-out test, report the number of variants |
-| HUF 100,000 + whole shares: scattered or skewed portfolio | compare fractional and whole-share runs |
+| The TBSZ monthly fee is 2% of a small deposit | part of the cost model; before going live compare with a fee-free alternative without fractional shares |
+| Fractional shares turn out not to be available on TBSZ | confirm before going live; the whole-share run shows the effect |
 | ML and genetic parts consume much time | M3 alone is submittable |
 
 ## 13. Later ideas (not committed)

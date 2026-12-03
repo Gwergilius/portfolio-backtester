@@ -1,6 +1,7 @@
 <!-- Hyperlinks -->
-[xtb-tbsz]: https://www.xtb.com/hu/tbsz
-[xtb-tbsz-help]: https://www.xtb.com/hu/ugyfelszolgalat/tbsz-tartos-befektetesi-szamla/tbsz-tartos-befektetesi-szamla
+[ibkr-tbsz]: https://www.interactivebrokers.ie/hu/accounts/long-term-investment-accounts.php
+[ibkr-blog]: https://martincsekzsolt.hu/interactive-brokers-tbsz-szamla/
+[ibkr-errors]: https://www.interactivebrokers.com/docs/tws-api/doc/error/codes
 [ey-treaty]: https://www.ey.com/hu_hu/insights/workforce/usa-magyar-adoegyezmeny-felmondasa-ii
 [alpaca-docs]: https://docs.alpaca.markets/
 [edgar-api]: https://www.sec.gov/search-filings/edgar-application-programming-interfaces
@@ -20,17 +21,17 @@
 |---|---|
 | Típus | Vizsgaprojekt (Kereskedőrobot-fejlesztés Pythonnal), utána saját használat |
 | Dátum | 2026-12-03 |
-| Állapot | Jóváhagyva (2026-12-03) |
+| Állapot | Jóváhagyva (2026-12-03); bróker XTB helyett IBKR (2026-12-03) |
 | Munkacím | Portfolio backtester |
 
 ## 1. Cél
 
-**Alapkérdés:** ha havonta fix összeget (alapesetben 100 000 Ft) fektetek be amerikai részvényekbe, TBSZ-en, XTB-n, akkor melyik szabályrendszer ad a költségek és adók után jobb eredményt, mint az állampapír és mint egy indexkövető ETF?
+**Alapkérdés:** ha havonta fix összeget (alapesetben 100 000 Ft) fektetek be amerikai részvényekbe, TBSZ-en, az Interactive Brokersnél (IBKR), akkor melyik szabályrendszer ad a költségek és adók után jobb eredményt, mint az állampapír és mint egy indexkövető ETF?
 
 A projekt két dolgot ad:
 
 1. **Kutatás (backtest):** több stratégia összehasonlítása azonos feltételekkel.
-2. **Használat:** időszakos jelentés arról, mit vegyek vagy adjak el, Alpaca paper trading követéssel és kézi végrehajtással XTB-n.
+2. **Használat:** időszakos jelentés arról, mit vegyek vagy adjak el, Alpaca paper trading követéssel és kézi végrehajtással az IBKR-nél.
 
 ### Nem célok
 
@@ -53,25 +54,29 @@ A projekt két dolgot ad:
 | Téma | Feltétel | Státusz |
 |---|---|---|
 | Piac | Amerikai részvények (az Alpaca csak ezeket kezeli) | adott |
-| Éles bróker | XTB, TBSZ ([termékoldal][xtb-tbsz]) | adott |
+| Éles bróker | IBKR, TBSZ ([termékoldal][ibkr-tbsz]) | adott; **ellenőrizendő** |
 | Paper bróker | Alpaca ([API][alpaca-docs]) | adott |
-| Törtrészvény | XTB TBSZ-en nincs ([ügyfélszolgálat][xtb-tbsz-help]) | forrás alapján |
-| Jutalék | havi 100 000 EUR forgalomig 0%, felette 0,2%, min. 10 EUR | forrás alapján |
-| Devizaváltás | 0,5% váltásonként | **ellenőrizendő** |
+| Törtrészvény | TBSZ-en is vehető ([blog][ibkr-blog]) | **ellenőrizendő** (egyetlen, másodlagos forrás) |
+| Jutalék (amerikai részvény) | lépcsős: 0,0035 USD/db, min. 0,35 USD; fix: 0,005 USD/db, min. 1 USD ([blog][ibkr-blog]) | **ellenőrizendő** |
+| TBSZ havidíj | 2000 Ft, a havi jutalék beleszámít; több TBSZ-re együtt egyszer | **ellenőrizendő** |
+| Első átvezetés a TBSZ-re | legalább 25 000 Ft | forrás alapján |
+| Törtdarabos megbízás API-n | a TWS API elutasítja ([10243-as hiba][ibkr-errors]), kézzel kell beadni | forrás alapján |
+| NAV-bejelentés | külföldi brókernél nekem kell, az első befizetéstől 30 napon belül | **ellenőrizendő** |
+| Devizaváltás | automatikus váltás kb. 0,03%; a kézi váltásnak minimumdíja van | **ellenőrizendő** (a forrás adatai ellentmondók) |
 | Amerikai osztalékadó | 30% levonás, mert az adóegyezmény megszűnt ([EY][ey-treaty]) | **ellenőrizendő** (egyes források 15%-ot írnak) |
 | Magyar adó TBSZ-en | 5 év után nincs | forrás alapján |
 | TBSZ gyűjtőév | csak a nyitás naptári évében lehet befizetni, ezért évente új számla kell | forrás alapján |
 
 Minden díj és adókulcs konfigurációs paraméter, nem kódba égetett érték.
 
-**Teendő éles indulás előtt:** a TBSZ-t érdemes 2027 januárjában megnyitni (decemberi nyitásnál a gyűjtőév heteken belül lejár), és ellenőrizni kell az XTB aktuális díjtáblázatát, a TBSZ devizanemét és a tényleges osztalék-levonást.
+**Teendő éles indulás előtt:** az IBKR-től megerősíteni, hogy TBSZ-en vehető-e törtrészvény, és ellenőrizni az aktuális díjakat, a TBSZ devizanemét és a tényleges osztalék-levonást. A TBSZ-t érdemes 2027 januárjában megnyitni (decemberi nyitásnál a gyűjtőév heteken belül lejár).
 
 ## 3. Befektetési modell
 
 - **Befizetés:** minden hónap első kereskedési napján, alapesetben 100 000 Ft.
-- **Egész darabok:** csak teljes részvény vehető. A maradék készpénz átvihető a következő időszakra.
+- **Törtrészvény:** a vétel összegre szól, nem darabszámra. Egész darabos futás összehasonlításként marad.
+- **Díjak:** havonta a jutalékok és a TBSZ havidíj közül a nagyobbat fizetem; a devizaváltás díja ezen felül jön. Havi 100 000 Ft-nál a 2000 Ft a befizetés 2%-a.
 - **Kevés megbízás:** döntésenként legfeljebb 3 vétel.
-- **Elérhetőség:** ha a legjobb jelölt drágább a rendelkezésre álló pénznél, a stratégia a következő megfizethető jelöltet veszi. A jelentés mutatja, hányszor történt ez, mert torzíthatja a portfóliót az olcsóbb árfolyamú papírok felé.
 - **Végrehajtás:** a jel a döntési nap záróárából számolódik, a teljesülés a **következő nap nyitóárán**, csúszással.
 - **Készpénz:** nem kamatozik (konzervatív feltevés).
 - **Devizanem:** a pénz forintban áll rendelkezésre, és a vásárolt eszköz devizájára (USD vagy EUR) kell váltani, váltási költséggel. A magyar állampapírnál nincs váltási költség. A számítás EUR-ban történik, a jelentés HUF-ban is mutatja a végértéket.
@@ -151,7 +156,7 @@ Minden stratégia ugyanazt az univerzumot, befizetést, költségmodellt és kor
 ### Közös végrehajtási szabályok
 
 - Döntési napon előbb az eladások, utána a vételek. Az eladás bevétele a következő döntéskor fektethető be.
-- A jelöltek a stratégia saját rangsora szerint következnek. Egy jelöltre a készpénz harmada jut, egész darabra lefelé kerekítve. Ha ebből egy darab sem jön ki, de a teljes készpénzből igen, egy darabot veszünk.
+- A jelöltek a stratégia saját rangsora szerint következnek. Egy jelöltre a készpénz harmada jut, törtrészvénnyel. Az egész darabos futásban lefelé kerekítünk; ha egy darab sem jön ki, de a teljes készpénzből igen, egy darabot veszünk, a drága papírt pedig a következő megfizethető jelölt váltja.
 - „Alulsúlyozott” az a papír, amelynek súlya kisebb, mint 1 / (az univerzum létszáma).
 - Eladáskor a teljes pozíciót zárjuk.
 - S6-nál a „tartósan” két egymást követő döntést jelent.
@@ -173,7 +178,7 @@ Mindegyik ugyanazt a befizetési ütemet kapja.
 | B2 | Rövid lejáratú EUR vagy USD állampapír | 3 havi hozam ([FRED][fred-tbill] az USD-hez) |
 | B3 | S&P 500 indexkövető ETF, havi vétel | teljes hozamú sor, az ETF költséghányadával és az alapszintű osztalékadóval |
 
-A B3 tört darabokkal számol, a váltási díjat viszont megfizeti. Ez szigorúbb lécet ad, mint az egész darabos vétel.
+A B3 ugyanúgy törtrészvénnyel és ugyanazzal a költségmodellel számol, mint a stratégiák.
 
 A B1 tartalmazza a forint árfolyamkockázatát, ezért B2 mellette mutatja, mennyi a különbségből a devizahatás. **A B3 a valódi léc:** az állampapírt megverni nem elég.
 
@@ -214,7 +219,7 @@ Minden stratégia és benchmark **ugyanazzal a függvénnyel** számolódik.
 |---|---|---|
 | Döntési gyakoriság | heti, havi, negyedéves | havi |
 | Havi befizetés | 50, 100, 200, 400 ezer Ft | 100 ezer |
-| Darabszám | egész, tört | egész |
+| Darabszám | tört, egész | tört |
 | Osztalékadó | 30%, 15% | 30% |
 
 A befizetés mindig havi, a döntési gyakoriság csak a vételek és eladások ütemét változtatja. Az univerzum mindig havonta frissül. A teljes keresztszorzat helyett egyszerre egy dimenzió változik az alapesethez képest.
@@ -228,7 +233,7 @@ Döntési naponként egy parancs:
 3. **jelentést** ír: mit vegyek vagy adjak el, hány darabot, miért, várható költséggel,
 4. kérésre, külön megerősítés után leadja ugyanezt az **Alpaca paper** számlán.
 
-Az XTB-ügyleteket kézzel viszem fel egy egyszerű CSV-be. A rendszer ebből követi a valós portfóliót, és mutatja az eltérést a paper számlától.
+Az IBKR-ügyleteket kézzel viszem fel egy egyszerű CSV-be. A rendszer ebből követi a valós portfóliót, és mutatja az eltérést a paper számlától.
 
 **Tudnivaló:** az Alpaca paper nem szimulálja az osztalékot, ezért az osztalékot a saját nyilvántartás számolja.
 
@@ -259,7 +264,7 @@ adatforrások ──> helyi gyorsítótár ──> univerzum ──> stratégia 
 | `metrics` | mutatók és veszteségfüggvények |
 | `experiments` | konfigurációból futtatás, eredmények mentése |
 | `report` | táblázatok, grafikonok, havi jelzés |
-| `live` | Alpaca paper, XTB-nyilvántartás |
+| `live` | Alpaca paper, IBKR-nyilvántartás |
 
 A backtest és az éles mód **ugyanazt** a stratégiakódot hívja.
 
@@ -320,7 +325,8 @@ A pontszámok normalizálása (például percentilis rang), a szektorbesorolás 
 | Az EDGAR-mezőnevek cégenként eltérnek | M1-ben mezőleképezés és hiányjelentés; a hiányos cég kimarad |
 | A tesztidőszak nagyrészt emelkedő piac | a 2020-as és 2022-es esést külön is bemutatni |
 | Sok kipróbált változat, véletlen "győztes" | zárt teszt, változatszám közlése |
-| 100 000 Ft + egész darab: szétszórt vagy torz portfólió | a tört és egész darabos futás összevetése |
+| A TBSZ havidíj a kis befizetés 2%-a | a költségmodellben szerepel; indulás előtt összevetni a törtrészvény nélküli, díjmentes alternatívával |
+| TBSZ-en mégsem vehető törtrészvény | indulás előtt megerősíteni; az egész darabos futás megmutatja a hatást |
 | Az ML és a genetikus rész sok időt visz el | M3 önmagában is beadható |
 
 ## 13. Későbbi ötletek (nem része a vállalásnak)
