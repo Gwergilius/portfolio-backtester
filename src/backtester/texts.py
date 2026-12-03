@@ -49,6 +49,9 @@ def values(study: Study, lang: str) -> dict:
         for period, suffix in (("in-sample", "is"), ("out-of-sample", "oos")):
             result[f"{key}_cagr_{suffix}"] = fmt(periods.loc[(period, name)].cagr, "pct", lang)
     result["deposits"] = fmt(summary.deposits.iloc[0], "eur", lang)
+    in_huf = "millió Ft" if lang == "hu" else "million HUF"
+    for name, key in (("Buy & Hold", "bh"), ("SPY", "spy")):
+        result[f"{key}_huf"] = f"{fmt(summary.final_value_mhuf[name], 'num', lang, digits=1)} {in_huf}"
     result["ema_trades"] = fmt(summary.trades["EMA 12/26"], "int", lang)
     result["ema_fees"] = fmt(summary.fees["EMA 12/26"], "eur", lang)
     result["ema_free"] = fmt(study.costs["EMA 12/26"].iloc[0], "eur", lang)
@@ -74,7 +77,7 @@ TEXTS = {
         "subtitle": "Kereskedőrobot-fejlesztés Pythonnal · 9. alkalom, házi feladat",
         "date_label": "Készült",
         "deposits": "befizetés",
-        "value_title": "A portfólió értéke (havi 250 € befizetéssel)",
+        "value_title": "A portfólió értéke (havi 100 000 Ft befizetéssel)",
         "drawdown_title": "Visszaesés a korábbi csúcsról (%); a fekete vonal a SPY",
         "geometric_title": "Előny / hátrány a SPY-hoz képest (indexpont, 100-ról indulva)",
         "above": "a SPY felett",
@@ -96,11 +99,11 @@ TEXTS = {
         "h_limits": "Korlátok",
         "tiles": ["Végérték", "CAGR", "Sharpe", "Max. visszaesés"],
         "tile_note": "Vedd meg és tartsd (Buy & Hold); zárójelben a SPY.",
-        "question": "<b>A kérdés:</b> ha 2016 januárja és 2026 novembere között havonta 250 eurót teszek tíz amerikai részvénybe, javít-e az eredményen egy egyszerű időzítési szabály a puszta megtartáshoz és egy indexkövető ETF-hez képest?",
-        "answer": "<b>A válasz: nem.</b> A Buy &amp; Hold portfólió {deposits} befizetésből {bh_final} értéket ért el, a SPY {spy_final}-t. A három aktív szabály (EMA: {ema_final}, SMA: {sma_final}, RSI: {rsi_final}) mind elmaradt a SPY-tól. Ugyanez a pénz lejáratig tartott magyar állampapírban {gov_final} lett volna. A Buy &amp; Hold előnyét a SPY-jal szemben viszont óvatosan kell olvasni: a tíz papírt mai tudással választottam ki.",
+        "question": "<b>A kérdés:</b> ha 2016 januárja és 2026 novembere között havonta 100 000 forintot teszek tíz amerikai részvénybe, javít-e az eredményen egy egyszerű időzítési szabály a puszta megtartáshoz és egy indexkövető ETF-hez képest?",
+        "answer": "<b>A válasz: nem.</b> A Buy &amp; Hold portfólió {gov_huf_deposits} befizetésből ({deposits}) {bh_final} ({bh_huf}) értéket ért el, a SPY {spy_final}-t ({spy_huf}). A három aktív szabály (EMA: {ema_final}, SMA: {sma_final}, RSI: {rsi_final}) mind elmaradt a SPY-tól. Ugyanez a pénz lejáratig tartott magyar állampapírban {gov_final} lett volna. A Buy &amp; Hold előnyét a SPY-jal szemben viszont óvatosan kell olvasni: a tíz papírt mai tudással választottam ki.",
         "method": [
             "<b>Portfólió:</b> MSFT, AAPL (technológia), JNJ (egészségügy), PG, KO (alapvető fogyasztás), JPM, V (pénzügy), HD (ciklikus fogyasztás), XOM (energia), NEE (közmű).",
-            "<b>Befizetés:</b> minden hónap első kereskedési napján 250 €, tíz egyenlő „zsebre” osztva, törtrészvénnyel, újrasúlyozás nélkül. A pénz forintban áll rendelkezésre: a havi összeg a 250 € aznapi forintértéke, az eredményt euróban mérem. A piacon kívüli zseb készpénzt tart.",
+            "<b>Befizetés:</b> minden hónap első kereskedési napján 100 000 Ft, tíz egyenlő „zsebre” osztva, törtrészvénnyel, újrasúlyozás nélkül. A pénz forintban áll rendelkezésre; az eredményt euróban mérem, a befizetést aznapi középárfolyamon átszámítva. A táblázat forintos végértéke az utolsó napi középárfolyamon, eladási és váltási költség nélkül számol. A piacon kívüli zseb készpénzt tart.",
             "<b>Stratégiák:</b> Buy &amp; Hold; EMA 12/26 és SMA 50/200 keresztezés (bent, amíg a gyors átlag a lassú felett van); RSI(14) visszatérés (belépés 30 alatt, kilépés 70 felett). A jel a záróárból számolódik, a teljesülés a következő nap nyitóárán.",
             "<b>Költségek:</b> részvény, ETF és T-bill vásárlásakor a forintot váltani kell; devizaváltás 0,5% minden vételnél, eladásnál és osztalék-jóváírásnál, csúszás 0,05%, jutalék 0, amerikai osztalékadó 30%. A számla euróban vezetett: a pihenő készpénz euróban áll és nem kamatozik. A jelek a dollárárfolyamból számolódnak.",
             "<b>Benchmarkok:</b> SPY havi vétellel azonos költségekkel; 13 hetes amerikai kincstárjegy (T-bill). A T-bill dollárban van, ezért euróban mérve EUR/USD árfolyamkockázatot hordoz: a visszaesése és ingadozása ebből jön.",
@@ -145,7 +148,7 @@ TEXTS = {
         "subtitle": "Trading-robot development with Python · lecture 9 homework",
         "date_label": "Date",
         "deposits": "deposits",
-        "value_title": "Portfolio value (€250 deposited monthly)",
+        "value_title": "Portfolio value (HUF 100,000 deposited monthly)",
         "drawdown_title": "Drawdown from the previous peak (%); the black line is SPY",
         "geometric_title": "Lead / lag against SPY (index points, starting at 100)",
         "above": "above SPY",
@@ -167,11 +170,11 @@ TEXTS = {
         "h_limits": "Limitations",
         "tiles": ["Final value", "CAGR", "Sharpe", "Max drawdown"],
         "tile_note": "Buy and hold; SPY in brackets.",
-        "question": "<b>Question:</b> if I put €250 a month into ten US stocks from January 2016 to November 2026, does a simple timing rule beat plain holding and an index ETF?",
-        "answer": "<b>Answer: no.</b> The buy-and-hold portfolio turned {deposits} of deposits into {bh_final}, SPY into {spy_final}. All three active rules (EMA: {ema_final}, SMA: {sma_final}, RSI: {rsi_final}) trailed SPY. The same money in Hungarian government paper held to maturity would have become {gov_final}. Read the buy-and-hold lead over SPY with care: I picked the ten stocks with today's knowledge.",
+        "question": "<b>Question:</b> if I put HUF 100,000 a month into ten US stocks from January 2016 to November 2026, does a simple timing rule beat plain holding and an index ETF?",
+        "answer": "<b>Answer: no.</b> The buy-and-hold portfolio turned {gov_huf_deposits} of deposits ({deposits}) into {bh_final} ({bh_huf}), SPY into {spy_final} ({spy_huf}). All three active rules (EMA: {ema_final}, SMA: {sma_final}, RSI: {rsi_final}) trailed SPY. The same money in Hungarian government paper held to maturity would have become {gov_final}. Read the buy-and-hold lead over SPY with care: I picked the ten stocks with today's knowledge.",
         "method": [
             "<b>Portfolio:</b> MSFT, AAPL (technology), JNJ (health care), PG, KO (consumer staples), JPM, V (financials), HD (consumer discretionary), XOM (energy), NEE (utilities).",
-            "<b>Deposits:</b> €250 on the first trading day of each month, split into ten equal sleeves, fractional shares, no rebalancing. The money is available in forint: the monthly amount is the forint value of €250 on that day, and results are measured in EUR. A sleeve out of the market holds cash.",
+            "<b>Deposits:</b> HUF 100,000 on the first trading day of each month, split into ten equal sleeves, fractional shares, no rebalancing. The money is available in forint; results are measured in EUR, with each deposit converted at that day's mid rate. The forint final value in the table uses the last day's mid rate, without selling or conversion costs. A sleeve out of the market holds cash.",
             "<b>Strategies:</b> Buy &amp; Hold; EMA 12/26 and SMA 50/200 crossover (in while the fast average is above the slow one); RSI(14) reversion (enter below 30, leave above 70). Signal at the close, fill at the next open.",
             "<b>Costs:</b> buying shares, the ETF or T-bills needs a conversion from forint; 0.5% on every buy, sale and dividend, slippage 0.05%, commission 0, US dividend tax 30%. The account is in EUR: idle cash stays in EUR and earns nothing. Signals are computed from the USD quote.",
             "<b>Benchmarks:</b> SPY bought monthly with the same costs; 13-week US treasury bill (T-bill). The T-bill is in USD, so measured in EUR it carries EUR/USD risk: its drawdown and volatility come from that.",
