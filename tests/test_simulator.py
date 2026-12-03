@@ -84,3 +84,36 @@ def test_dividends_pay_the_conversion_fee():
     result = simulate({"A": bars([10] * 5, dividends=[0, 0, 0, 0, 1.0])}, {"A": wanted(*[True] * 5)}, deposits(101), costs)
     # converted once when credited, once more when reinvested the same day
     assert result.value.iloc[-1] == pytest.approx(100 + 10 * 0.70 * 0.99 / 1.01)
+
+
+TWO_MONTHS = pd.bdate_range("2020-01-30", periods=4)  # two days in January, two in February
+NO_PERCENT = Costs(fx_fee=0.0, commission=0.0, slippage=0.0, dividend_tax=0.0)
+
+
+def flat_run(hold, order_fee=0.0, monthly_fee=0.0, deposit=100.0):
+    frame = pd.DataFrame({"Open": 10.0, "Close": 10.0, "Dividends": 0.0}, index=TWO_MONTHS)
+    money = pd.Series([deposit, 0.0, 0.0, 0.0], index=TWO_MONTHS)
+    return simulate(
+        {"A": frame}, {"A": pd.Series(hold, index=TWO_MONTHS)}, money, NO_PERCENT,
+        order_fee=pd.Series(order_fee, index=TWO_MONTHS), monthly_fee=pd.Series(monthly_fee, index=TWO_MONTHS),
+    )
+
+
+def test_every_order_pays_its_fixed_fee():
+    result = flat_run([True, False, False, False], order_fee=1.0)  # buys day 1, sells day 2
+    assert result.value.iloc[-1] == pytest.approx(98)
+    assert result.fees == pytest.approx(2)
+
+
+@pytest.mark.parametrize("order_fee, january", [(0.0, 5.0), (2.0, 5.0), (7.0, 7.0)])
+def test_commissions_count_toward_the_monthly_fee(order_fee, january):
+    result = flat_run([True, True, True, True], order_fee=order_fee, monthly_fee=5.0)  # one buy, in January
+    assert result.value.iloc[2] == pytest.approx(100 - january)  # January is settled on the first day of February
+    assert result.value.iloc[-1] == pytest.approx(100 - january - 5)  # the last month is settled on the last day
+    assert result.fees == pytest.approx(january + 5)
+
+
+def test_no_order_when_the_cash_does_not_cover_its_fee():
+    result = flat_run([True, True, True, True], order_fee=2.0, deposit=1.5)
+    assert result.value.iloc[-1] == pytest.approx(1.5)
+    assert result.fees == 0

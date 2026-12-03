@@ -15,6 +15,7 @@ CONFIG = {
     "out_of_sample_start": "2022-01-01", "monthly_huf": 100_000,  # 250 EUR at the synthetic EUR/HUF of 400
    
     "costs": {"fx_fee": 0.005, "commission": 0.0, "slippage": 0.0005, "dividend_tax": 0.30},
+    "ibkr": {"fx_fee": 0.0003, "commission": 0.0, "slippage": 0.0005, "dividend_tax": 0.30, "order_fee_usd": 0.35, "monthly_fee_huf": 2000},
     "fx_fee_levels": [0.0, 0.01], "loss_lambda": 1.5, "crosscheck_ticker": "A",
 }
 
@@ -99,3 +100,22 @@ def test_final_values_are_also_reported_in_forint(flat):
     assert flat.summary.loc["HU gov"].final_value_mhuf == pytest.approx(9.6)
     row = flat.summary.loc["Buy & Hold"]
     assert row.final_value_mhuf == pytest.approx(row.final_value * 400 / 1e6)
+
+
+def test_both_brokers_are_reported_side_by_side(flat):
+    assert list(flat.brokers.index) == list(flat.summary.index)
+    pd.testing.assert_series_equal(flat.brokers.final_value_xtb, flat.summary.final_value, check_names=False)
+
+
+# 2000 HUF a month at 400 EUR/HUF is 5 EUR, for 96 months; the orders stay below it
+@pytest.mark.parametrize("name, spread", [("Buy & Hold", 1.0003 * 1.0005), ("SPY", 1.0003 * 1.0005), ("T-bill", 1.0003)])
+def test_ibkr_charges_the_monthly_fee_and_its_lower_conversion_fee(flat, name, spread):
+    row = flat.brokers.loc[name]
+    assert row.final_value_ibkr == pytest.approx(250 * 96 / spread - 5 * 96, rel=2e-4)
+    assert row.fees_ibkr > row.fees_xtb
+
+
+def test_government_paper_does_not_depend_on_the_broker(flat):
+    row = flat.brokers.loc["HU gov"]
+    assert row.final_value_ibkr == row.final_value_xtb
+    assert row.fees_ibkr == 0

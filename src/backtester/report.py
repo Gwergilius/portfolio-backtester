@@ -35,6 +35,7 @@ def render_html(study: Study, lang: str, author: str, today: date) -> str:
         "periods": tables.period_table(study, lang),
         "costs": tables.cost_table(study, lang),
         "crosscheck": tables.crosscheck_table(study, lang),
+        "brokers": tables.broker_table(study, lang),
     }
     figures = {
         "value": charts.value_chart(study, t),
