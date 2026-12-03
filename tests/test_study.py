@@ -68,13 +68,16 @@ def test_idle_cash_is_held_in_eur():
     assert row.final_value == pytest.approx(row.deposits)
 
 
-def test_government_paper_without_interest_loses_only_the_conversion_fee(flat):
-    assert flat.summary.loc["HU gov"].final_value == pytest.approx(250 * 96 / 1.005)
+def test_government_paper_is_bought_with_forint_without_conversion_fee(flat):
+    row = flat.summary.loc["HU gov"]
+    assert row.final_value == pytest.approx(250 * 96)
+    assert row.fees == 0
 
 
 def test_a_weaker_forint_lowers_the_euro_value_but_not_the_forint_value():
     base = market(np.full(len(DAYS), 100.0))
     weaker = replace(base, eurhuf=pd.Series(np.linspace(300.0, 450.0, len(DAYS)), index=DAYS))
     study = run_study(weaker, CONFIG)
-    assert study.summary.loc["HU gov"].final_value < 250 * 96 / 1.005
-    assert study.hu_gov["huf_xirr"] < 0 < study.hu_gov["huf_final"]
+    assert study.summary.loc["HU gov"].final_value < 250 * 96
+    assert study.hu_gov["huf_xirr"] == pytest.approx(0, abs=1e-6)
+    assert study.hu_gov["huf_final"] == pytest.approx(study.hu_gov["huf_deposits"])
