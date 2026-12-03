@@ -63,7 +63,9 @@ def simulate(bars: dict[str, pd.DataFrame], wanted: dict[str, pd.Series], deposi
             if dividend and sleeve.shares:
                 gross = sleeve.shares * dividend
                 tax += gross * costs.dividend_tax
-                sleeve.cash += gross * (1 - costs.dividend_tax)
+                received = gross * (1 - costs.dividend_tax) * (1 - costs.fx_fee)
+                fees += gross * (1 - costs.dividend_tax) - received
+                sleeve.cash += received
             sleeve.cash += deposit / len(names)
 
             if not hold and sleeve.shares:

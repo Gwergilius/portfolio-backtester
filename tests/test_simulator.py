@@ -77,3 +77,10 @@ def test_rsi_enters_below_30_and_leaves_above_70():
     close = pd.Series([100.0] + [100 - i for i in range(1, 30)] + [71 + 3 * i for i in range(1, 30)])
     held = signals.rsi_reversion(close)
     assert not held.iloc[0] and held.iloc[29] and not held.iloc[-1]
+
+
+def test_dividends_pay_the_conversion_fee():
+    costs = Costs(fx_fee=0.01, commission=0.0, slippage=0.0, dividend_tax=0.30)
+    result = simulate({"A": bars([10] * 5, dividends=[0, 0, 0, 0, 1.0])}, {"A": wanted(*[True] * 5)}, deposits(101), costs)
+    # converted once when credited, once more when reinvested the same day
+    assert result.value.iloc[-1] == pytest.approx(100 + 10 * 0.70 * 0.99 / 1.01)

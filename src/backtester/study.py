@@ -47,8 +47,8 @@ def run_study(market: Market, config: dict) -> Study:
     rf = float(market.tbill.reindex(calendar).mean())
     costs = Costs(**config["costs"])
 
-    runs = {name: _simulate(market, config["tickers"], rule, deposits_eur, eurusd, costs) for name, rule in STRATEGIES.items()}
-    runs["SPY"] = _simulate(market, [config["benchmark"]], signals.buy_and_hold, deposits_eur, eurusd, costs)
+    runs = {name: _simulate(market, config["tickers"], rule, deposits_eur, costs) for name, rule in STRATEGIES.items()}
+    runs["SPY"] = _simulate(market, [config["benchmark"]], signals.buy_and_hold, deposits_eur, costs)
     runs["T-bill"] = _tbill(market, deposits_eur, eurusd, costs.fx_fee)
 
     equity = pd.DataFrame({name: (1 + run.returns).cumprod() for name, run in runs.items()})
@@ -73,7 +73,7 @@ def run_study(market: Market, config: dict) -> Study:
     sensitivity = pd.DataFrame(
         {
             name: [
-                _simulate(market, config["tickers"], rule, deposits_eur, eurusd, replace(costs, fx_fee=fee)).value.iloc[-1]
+                _simulate(market, config["tickers"], rule, deposits_eur, replace(costs, fx_fee=fee)).value.iloc[-1]
                 for fee in config["fx_fee_levels"]
             ]
             for name, rule in STRATEGIES.items()
@@ -93,15 +93,22 @@ def run_study(market: Market, config: dict) -> Study:
     )
 
 
-def _simulate(market: Market, tickers: list[str], rule, deposits_eur: pd.Series, eurusd: pd.Series, costs: Costs) -> _Run:
-    bars = {name: market.bars[name] for name in tickers}
-    wanted = {name: rule(frame["Close"]) for name, frame in bars.items()}  # full history: warm-up included
-    result = simulate(bars, wanted, deposits_eur * eurusd, costs)
-    value = result.value / eurusd
+def _in_eur(frame: pd.DataFrame, eurusd: pd.Series) -> pd.DataFrame:
+    """Prices and dividends of a USD instrument at the day's EUR/USD rate."""
+    rate = eurusd.reindex(frame.index)
+    return pd.DataFrame({column: frame[column] / rate for column in ("Open", "Close", "Dividends")})
+
+
+def _simulate(market: Market, tickers: list[str], rule, deposits_eur: pd.Series, costs: Costs) -> _Run:
+    # Signals use the instrument's own USD quote (full history, warm-up included). The account
+    # is simulated in EUR, so idle cash carries no currency risk.
+    wanted = {name: rule(market.bars[name]["Close"]) for name in tickers}
+    bars = {name: _in_eur(market.bars[name], market.eurusd) for name in tickers}
+    result = simulate(bars, wanted, deposits_eur, costs)
+    value = result.value
     extra = {
-        # Fees and tax are accumulated in USD; converted at the average rate.
-        "fees": result.fees / eurusd.mean(),
-        "dividend_tax": result.dividend_tax / eurusd.mean(),
+        "fees": result.fees,
+        "dividend_tax": result.dividend_tax,
         "exposure": (result.invested / result.value.where(result.value > 0)).mean(),
         **metrics.trade_stats(result.trades),
     }

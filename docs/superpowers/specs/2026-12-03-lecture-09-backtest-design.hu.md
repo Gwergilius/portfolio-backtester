@@ -11,7 +11,7 @@
 - Portfólió: MSFT, AAPL, JNJ, PG, KO, JPM, V, HD, XOM, NEE. Adat: Yahoo Finance, 2015 bemelegítés, értékelés 2016-01-01 és 2026-11-30 között.
 - Havonta az első kereskedési napon 250 EUR, 10 egyenlő, papíronkénti zsebre osztva; törtrészvény; nincs újrasúlyozás; a piacon kívüli zseb készpénzt tart.
 - Stratégiák: vedd meg és tartsd, EMA 12/26, SMA 50/200, RSI 14 (belépés < 30, kilépés > 70). Jel a záróárból, teljesülés a következő nyitón.
-- Költségek: devizaváltás ügyletenként 0,5%, csúszás 0,05%, jutalék 0, osztalékadó 30%, a készpénz nem kamatozik.
+- Költségek: devizaváltás 0,5% minden vételnél, eladásnál és osztaléknál, csúszás 0,05%, jutalék 0, osztalékadó 30%. A számla szimulációja euróban folyik; a pihenő készpénz euró és nem kamatozik.
 - Benchmarkok: havonta vett SPY azonos költségekkel; 13 hetes amerikai kincstárjegy (^IRX).
 - A jelentés devizaneme EUR (EURUSD=X). In-sample 2016–2021, out-of-sample 2022–2026 (nincs illesztett paraméter, a tanfolyami alapértékek).
 - Mutatók az idősúlyozott hozamokon: CAGR, volatilitás, Sharpe, Sortino, max. visszaesés és hossza, Calmar, win rate, profit factor, ügyletszám, kitettség, XIRR, három geometrikus veszteség (lambda 1,5, N-nel osztva).

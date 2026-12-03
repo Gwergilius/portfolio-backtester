@@ -52,3 +52,11 @@ def test_every_strategy_and_benchmark_is_reported(waves):
 def test_crosscheck_agrees_with_backtesting_py(waves):
     own, library = waves.crosscheck.total_return
     assert own == pytest.approx(library, abs=0.03)
+
+
+def test_idle_cash_is_held_in_eur():
+    """A rule that never buys must end with exactly the deposits, whatever EUR/USD does."""
+    flat_usd = market(np.full(len(DAYS), 100.0))
+    moving = Market(flat_usd.bars, pd.Series(np.linspace(1.0, 1.5, len(DAYS)), index=DAYS), flat_usd.tbill)
+    row = run_study(moving, CONFIG).summary.loc["RSI 30/70"]  # flat prices: RSI never enters
+    assert row.final_value == pytest.approx(row.deposits)

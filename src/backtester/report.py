@@ -56,7 +56,6 @@ def write_pdf(html: str, target: Path) -> None:
     if not browser:
         raise RuntimeError("Edge or Chrome is required to print the PDF")
     target = target.resolve()
-    target.unlink(missing_ok=True)
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as work:
         page = Path(work) / "report.html"
         page.write_text(html, encoding="utf-8")

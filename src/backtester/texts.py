@@ -17,7 +17,13 @@ def check_claims(study: Study) -> None:
         "RSI wins most trades": summary.win_rate["RSI 30/70"] > 0.7,
         "buy and hold lead shrinks": outside.cagr["Buy & Hold"] - outside.cagr["SPY"] < inside.cagr["Buy & Hold"] - inside.cagr["SPY"],
         "EMA loses since 2022": outside.cagr["EMA 12/26"] < 0,
-        "timing rules reduce drawdown": all(summary.max_drawdown[name] > summary.max_drawdown["SPY"] for name in active),
+        "timing rules reduce drawdown": all(
+            summary.max_drawdown[name] > max(summary.max_drawdown["SPY"], summary.max_drawdown["Buy & Hold"]) for name in active
+        ),
+        "timing rules recover more slowly": all(
+            summary.max_drawdown_days[name] > max(summary.max_drawdown_days["SPY"], summary.max_drawdown_days["Buy & Hold"])
+            for name in active
+        ),
     }
     failed = [claim for claim, holds in claims.items() if not holds]
     if failed:
@@ -34,6 +40,8 @@ def values(study: Study, lang: str) -> dict:
         row = summary.loc[name]
         result[f"{key}_final"] = fmt(row.final_value, "eur", lang)
         result[f"{key}_dd"] = fmt(row.max_drawdown, "pct", lang)
+        result[f"{key}_days"] = fmt(row.max_drawdown_days, "int", lang)
+        result[f"{key}_exposure"] = fmt(row.exposure, "pct", lang)
         for period, suffix in (("in-sample", "is"), ("out-of-sample", "oos")):
             result[f"{key}_cagr_{suffix}"] = fmt(periods.loc[(period, name)].cagr, "pct", lang)
     result["deposits"] = fmt(summary.deposits.iloc[0], "eur", lang)
@@ -42,7 +50,6 @@ def values(study: Study, lang: str) -> dict:
     result["ema_free"] = fmt(study.costs["EMA 12/26"].iloc[0], "eur", lang)
     result["rsi_win"] = fmt(summary.win_rate["RSI 30/70"], "pct", lang)
     result["rsi_pf"] = fmt(summary.profit_factor["RSI 30/70"], "num", lang)
-    result["rsi_exposure"] = fmt(summary.exposure["RSI 30/70"], "pct", lang)
     result["rf"] = fmt(study.rf_annual, "pct", lang)
     return result
 
@@ -81,9 +88,9 @@ TEXTS = {
             "<b>Portfólió:</b> MSFT, AAPL (technológia), JNJ (egészségügy), PG, KO (alapvető fogyasztás), JPM, V (pénzügy), HD (ciklikus fogyasztás), XOM (energia), NEE (közmű).",
             "<b>Befizetés:</b> minden hónap első kereskedési napján 250 €, tíz egyenlő „zsebre” osztva, törtrészvénnyel, újrasúlyozás nélkül. A piacon kívüli zseb készpénzt tart.",
             "<b>Stratégiák:</b> Buy &amp; Hold; EMA 12/26 és SMA 50/200 keresztezés (bent, amíg a gyors átlag a lassú felett van); RSI(14) visszatérés (belépés 30 alatt, kilépés 70 felett). A jel a záróárból számolódik, a teljesülés a következő nap nyitóárán.",
-            "<b>Költségek:</b> devizaváltás 0,5% ügyletenként, csúszás 0,05%, jutalék 0, amerikai osztalékadó 30%; a készpénz nem kamatozik.",
-            "<b>Benchmarkok:</b> SPY havi vétellel azonos költségekkel; 13 hetes amerikai kincstárjegy (T-bill).",
-            "<b>Mérés:</b> a befizetés nem hozam, ezért a CAGR, a volatilitás, a Sharpe, a Sortino, a Calmar és a visszaesés az idősúlyozott napi hozamokból jön; Sharpe = (CAGR − r<sub>f</sub>) / σ, ahol r<sub>f</sub> = {rf}. A pénzsúlyozott hozamot az XIRR mutatja. Minden euróban értendő (Yahoo Finance árak és EUR/USD).",
+            "<b>Költségek:</b> devizaváltás 0,5% minden vételnél, eladásnál és osztalék-jóváírásnál, csúszás 0,05%, jutalék 0, amerikai osztalékadó 30%. A számla euróban vezetett: a pihenő készpénz euróban áll és nem kamatozik. A jelek a dollárárfolyamból számolódnak.",
+            "<b>Benchmarkok:</b> SPY havi vétellel azonos költségekkel; 13 hetes amerikai kincstárjegy (T-bill). A T-bill dollárban van, ezért euróban mérve EUR/USD árfolyamkockázatot hordoz: a visszaesése és ingadozása ebből jön.",
+            "<b>Mérés:</b> a befizetés nem hozam, ezért a CAGR, a volatilitás, a Sharpe, a Sortino, a Calmar és a visszaesés az idősúlyozott napi hozamokból jön; Sharpe = (CAGR − r<sub>f</sub>) / σ, ahol r<sub>f</sub> = {rf} a dollár-kincstárjegy átlagos kamata (euróhozamokra ez közelítés). A pénzsúlyozott hozamot az XIRR mutatja. Minden euróban értendő (Yahoo Finance árak és EUR/USD).",
         ],
         "observations": [
             "<b>A Win Rate önmagában félrevezet.</b> Az RSI-szabály ügyleteinek {rsi_win}-a nyereséges (profit factor: {rsi_pf}), a végérték mégis {rsi_final} a SPY {spy_final} értékével szemben: a kitettsége csak {rsi_exposure}.",
@@ -109,7 +116,8 @@ TEXTS = {
             "A magyar adókkal nem számoltam (a TBSZ feltételezése).",
         ],
         "conclusion": [
-            "Ezen az adaton az időzítési szabályok csökkentették a legnagyobb visszaesést (EMA: {ema_dd}, SMA: {sma_dd}, RSI: {rsi_dd}, SPY: {spy_dd}), de ezért a hozam jelentős részét feláldozták.",
+            "Az időzítési szabályok legnagyobb visszaesése kisebb volt (EMA: {ema_dd}, SMA: {sma_dd}, RSI: {rsi_dd}), mint a SPY-é ({spy_dd}) vagy ugyanezen részvények megtartásáé (Buy &amp; Hold: {bh_dd}). Ez nagyrészt a készpénzből jön (kitettség: EMA {ema_exposure}, SMA {sma_exposure}, RSI {rsi_exposure}).",
+            "Cserébe jóval tovább tartott kilábalni: a leghosszabb visszaesés EMA {ema_days}, SMA {sma_days}, RSI {rsi_days} nap, szemben a SPY {spy_days} és a Buy &amp; Hold {bh_days} napjával; és a hozam jelentős részét is feláldozták.",
             "Havonta befizető, hosszú távú befektetőként a megtartás vagy egy indexkövető ETF a jobb kiindulás.",
             "Következő lépés: havonta, az akkor ismert adatokból összeállított univerzum, hogy a kiválasztási torzítás eltűnjön; utána egész darabok és TBSZ-költségek.",
         ],
@@ -148,9 +156,9 @@ TEXTS = {
             "<b>Portfolio:</b> MSFT, AAPL (technology), JNJ (health care), PG, KO (consumer staples), JPM, V (financials), HD (consumer discretionary), XOM (energy), NEE (utilities).",
             "<b>Deposits:</b> €250 on the first trading day of each month, split into ten equal sleeves, fractional shares, no rebalancing. A sleeve out of the market holds cash.",
             "<b>Strategies:</b> Buy &amp; Hold; EMA 12/26 and SMA 50/200 crossover (in while the fast average is above the slow one); RSI(14) reversion (enter below 30, leave above 70). Signal at the close, fill at the next open.",
-            "<b>Costs:</b> conversion 0.5% per trade, slippage 0.05%, commission 0, US dividend tax 30%; cash earns nothing.",
-            "<b>Benchmarks:</b> SPY bought monthly with the same costs; 13-week US treasury bill (T-bill).",
-            "<b>Measurement:</b> a deposit is not a return, so CAGR, volatility, Sharpe, Sortino, Calmar and drawdown come from daily time-weighted returns; Sharpe = (CAGR − r<sub>f</sub>) / σ with r<sub>f</sub> = {rf}. XIRR is the money-weighted return. Everything is in EUR (Yahoo Finance prices and EUR/USD).",
+            "<b>Costs:</b> conversion 0.5% on every buy, sale and dividend, slippage 0.05%, commission 0, US dividend tax 30%. The account is in EUR: idle cash stays in EUR and earns nothing. Signals are computed from the USD quote.",
+            "<b>Benchmarks:</b> SPY bought monthly with the same costs; 13-week US treasury bill (T-bill). The T-bill is in USD, so measured in EUR it carries EUR/USD risk: its drawdown and volatility come from that.",
+            "<b>Measurement:</b> a deposit is not a return, so CAGR, volatility, Sharpe, Sortino, Calmar and drawdown come from daily time-weighted returns; Sharpe = (CAGR − r<sub>f</sub>) / σ with r<sub>f</sub> = {rf}, the average USD T-bill rate (an approximation for EUR returns). XIRR is the money-weighted return. Everything is in EUR (Yahoo Finance prices and EUR/USD).",
         ],
         "observations": [
             "<b>Win rate alone misleads.</b> {rsi_win} of the RSI trades made money (profit factor {rsi_pf}), yet it ended at {rsi_final} against SPY's {spy_final}: its exposure is only {rsi_exposure}.",
@@ -176,7 +184,8 @@ TEXTS = {
             "Hungarian taxes are not modelled (TBSZ assumed).",
         ],
         "conclusion": [
-            "On this data the timing rules reduced the deepest drawdown (EMA: {ema_dd}, SMA: {sma_dd}, RSI: {rsi_dd}, SPY: {spy_dd}) but gave up much of the return for it.",
+            "The deepest drawdown of the timing rules was smaller (EMA: {ema_dd}, SMA: {sma_dd}, RSI: {rsi_dd}) than SPY's ({spy_dd}) or that of holding the same stocks (buy and hold: {bh_dd}). Much of that comes from holding cash (exposure: EMA {ema_exposure}, SMA {sma_exposure}, RSI {rsi_exposure}).",
+            "In exchange recovery took far longer: the longest drawdown was EMA {ema_days}, SMA {sma_days}, RSI {rsi_days} days against {spy_days} for SPY and {bh_days} for buy and hold; and much of the return was given up.",
             "For a long-term investor depositing monthly, holding or an index ETF is the better starting point.",
             "Next step: a universe rebuilt monthly from data known at the time, to remove the selection bias; then whole shares and TBSZ costs.",
         ],
