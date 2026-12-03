@@ -43,7 +43,9 @@ def run_study(market: Market, config: dict) -> Study:
     """Run every strategy, benchmark and robustness check."""
     calendar = market.bars[config["benchmark"]].loc[str(config["start"]) : str(config["end"])].index
     first_of_month = ~calendar.to_period("M").duplicated()
-    deposits_eur = pd.Series(first_of_month * float(config["monthly_eur"]), index=calendar)
+    deposits_huf = pd.Series(first_of_month * float(config["monthly_huf"]), index=calendar)
+    eurhuf = market.eurhuf.reindex(calendar)
+    deposits_eur = deposits_huf / eurhuf  # mid rate; conversion fees are charged where something is bought
     eurusd = market.eurusd.reindex(calendar)
     rf = float(market.tbill.reindex(calendar).mean())
     costs = Costs(**config["costs"])
@@ -51,7 +53,7 @@ def run_study(market: Market, config: dict) -> Study:
     runs = {name: _simulate(market, config["tickers"], rule, deposits_eur, costs) for name, rule in STRATEGIES.items()}
     runs["SPY"] = _simulate(market, [config["benchmark"]], signals.buy_and_hold, deposits_eur, costs)
     runs["T-bill"] = _tbill(market, deposits_eur, eurusd, costs.fx_fee)
-    runs["HU gov"], hu_gov = _government(market, deposits_eur)
+    runs["HU gov"], hu_gov = _government(market, deposits_huf)
 
     equity = pd.DataFrame({name: (1 + run.returns).cumprod() for name, run in runs.items()})
     summary, periods = [], []
@@ -62,6 +64,7 @@ def run_study(market: Market, config: dict) -> Study:
         summary.append({
             "name": name,
             "final_value": run.value.iloc[-1],
+            "final_value_mhuf": run.value.iloc[-1] * eurhuf.iloc[-1] / 1e6,
             "deposits": deposits_eur.sum(),
             "xirr": metrics.xirr(flows),
             **metrics.performance(run.returns, rf),
@@ -130,25 +133,25 @@ def _tbill(market: Market, deposits_eur: pd.Series, eurusd: pd.Series, fx_fee: f
     return _Run(value, metrics.twr_returns(value, deposits_eur), {"fees": fees})
 
 
-def _government(market: Market, deposits_eur: pd.Series) -> tuple[_Run, dict]:
+def _government(market: Market, deposits_huf: pd.Series) -> tuple[_Run, dict]:
     """Forint savings held in government paper maturing on the last day.
 
-    The money is already in forint, so there is no conversion fee. The monthly amount is the
-    forint equivalent of the EUR figure, and the value is expressed in EUR for comparison.
+    The money is already in forint, so there is no conversion fee. The value is expressed
+    in EUR for comparison.
     """
-    rate = market.eurhuf.reindex(deposits_eur.index)
-    gross_huf = deposits_eur * rate
-    value_huf = government.held_to_maturity(gross_huf, market.hu_yields, deposits_eur.index[-1])
+    rate = market.eurhuf.reindex(deposits_huf.index)
+    last = deposits_huf.index[-1]
+    value_huf = government.held_to_maturity(deposits_huf, market.hu_yields, last)
     value = value_huf / rate
-    flows = pd.concat([-gross_huf[gross_huf > 0], pd.Series([value_huf.iloc[-1]], index=[deposits_eur.index[-1]])])
+    flows = pd.concat([-deposits_huf[deposits_huf > 0], pd.Series([value_huf.iloc[-1]], index=[last])])
     forint = {
-        "huf_deposits": gross_huf.sum(),
+        "huf_deposits": deposits_huf.sum(),
         "huf_final": value_huf.iloc[-1],
         "huf_xirr": metrics.xirr(flows),
         "eurhuf_start": rate.iloc[0],
         "eurhuf_end": rate.iloc[-1],
     }
-    return _Run(value, metrics.twr_returns(value, deposits_eur), {"fees": 0.0}), forint
+    return _Run(value, metrics.twr_returns(value, deposits_huf / rate), {"fees": 0.0}), forint
 
 
 def _crosscheck(bars: pd.DataFrame, cash: float = 1_000_000.0, commission: float = 0.005) -> pd.DataFrame:

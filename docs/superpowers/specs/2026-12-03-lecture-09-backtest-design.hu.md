@@ -9,11 +9,11 @@
 ## Döntések
 
 - Portfólió: MSFT, AAPL, JNJ, PG, KO, JPM, V, HD, XOM, NEE. Adat: Yahoo Finance, 2015 bemelegítés, értékelés 2016-01-01 és 2026-11-30 között.
-- Havonta az első kereskedési napon 250 EUR, 10 egyenlő, papíronkénti zsebre osztva; törtrészvény; nincs újrasúlyozás; a piacon kívüli zseb készpénzt tart.
+- Havonta az első kereskedési napon fix 100 000 Ft, 10 egyenlő, papíronkénti zsebre osztva; törtrészvény; nincs újrasúlyozás; a piacon kívüli zseb készpénzt tart.
 - Stratégiák: vedd meg és tartsd, EMA 12/26, SMA 50/200, RSI 14 (belépés < 30, kilépés > 70). Jel a záróárból, teljesülés a következő nyitón.
 - Költségek: devizaváltás 0,5% minden vételnél, eladásnál és osztaléknál, csúszás 0,05%, jutalék 0, osztalékadó 30%. A számla szimulációja euróban folyik; a pihenő készpénz euró és nem kamatozik.
 - Benchmarkok: havonta vett SPY azonos költségekkel; 13 hetes amerikai kincstárjegy (^IRX).
-- Hozzáadva 2026-12-03, `HU gov`: a pénz eleve forintban van, ezért minden befizetés (250 EUR forintértéke) váltási díj nélkül kerül az utolsó napon lejáró állampapírba; a hozam az előző hónapvégi MNB/ÁKK referenciagörbéből rögzítve (`data/mnb_benchmark_yields.xls`), interpolálva; egy évig egyszerű, felette kamatos; euróban EURHUF=X árfolyamon értékelve, átárazás nélkül.
+- Hozzáadva 2026-12-03, `HU gov`: a pénz eleve forintban van, ezért minden befizetés váltási díj nélkül kerül az utolsó napon lejáró állampapírba; a hozam az előző hónapvégi MNB/ÁKK referenciagörbéből rögzítve (`data/mnb_benchmark_yields.xls`), interpolálva; egy évig egyszerű, felette kamatos; euróban EURHUF=X árfolyamon értékelve, átárazás nélkül.
 - A jelentés devizaneme EUR (EURUSD=X). In-sample 2016–2021, out-of-sample 2022–2026 (nincs illesztett paraméter, a tanfolyami alapértékek).
 - Mutatók az idősúlyozott hozamokon: CAGR, volatilitás, Sharpe, Sortino, max. visszaesés és hossza, Calmar, win rate, profit factor, ügyletszám, kitettség, XIRR, három geometrikus veszteség (lambda 1,5, N-nel osztva).
 - Pluszok: költségérzékenység; egy papíron összevetés a Backtesting.py-jal.

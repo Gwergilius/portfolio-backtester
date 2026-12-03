@@ -12,7 +12,8 @@ from backtester.study import STRATEGIES, run_study
 DAYS = pd.bdate_range("2015-01-01", "2023-12-29")
 CONFIG = {
     "tickers": ["A", "B"], "benchmark": "SPY", "start": "2016-01-01", "end": "2023-12-29",
-    "out_of_sample_start": "2022-01-01", "monthly_eur": 250,
+    "out_of_sample_start": "2022-01-01", "monthly_huf": 100_000,  # 250 EUR at the synthetic EUR/HUF of 400
+   
     "costs": {"fx_fee": 0.005, "commission": 0.0, "slippage": 0.0005, "dividend_tax": 0.30},
     "fx_fee_levels": [0.0, 0.01], "loss_lambda": 1.5, "crosscheck_ticker": "A",
 }
@@ -78,6 +79,23 @@ def test_a_weaker_forint_lowers_the_euro_value_but_not_the_forint_value():
     base = market(np.full(len(DAYS), 100.0))
     weaker = replace(base, eurhuf=pd.Series(np.linspace(300.0, 450.0, len(DAYS)), index=DAYS))
     study = run_study(weaker, CONFIG)
-    assert study.summary.loc["HU gov"].final_value < 250 * 96
+    row = study.summary.loc["HU gov"]
+    assert row.final_value < row.deposits
     assert study.hu_gov["huf_xirr"] == pytest.approx(0, abs=1e-6)
     assert study.hu_gov["huf_final"] == pytest.approx(study.hu_gov["huf_deposits"])
+
+
+def test_the_monthly_deposit_is_a_fixed_forint_amount():
+    base = market(np.full(len(DAYS), 100.0))
+    eurhuf = pd.Series(np.linspace(300.0, 450.0, len(DAYS)), index=DAYS)
+    study = run_study(replace(base, eurhuf=eurhuf), CONFIG)
+    days = eurhuf.loc["2016-01-01":]
+    first_of_month = days[~days.index.to_period("M").duplicated()]
+    assert study.hu_gov["huf_deposits"] == pytest.approx(100_000 * 96)
+    assert study.summary.deposits.iloc[0] == pytest.approx((100_000 / first_of_month).sum())
+
+
+def test_final_values_are_also_reported_in_forint(flat):
+    assert flat.summary.loc["HU gov"].final_value_mhuf == pytest.approx(9.6)
+    row = flat.summary.loc["Buy & Hold"]
+    assert row.final_value_mhuf == pytest.approx(row.final_value * 400 / 1e6)

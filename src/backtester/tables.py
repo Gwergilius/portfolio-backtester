@@ -9,6 +9,7 @@ from backtester.study import Study
 # metric key -> (kind, English label, Hungarian label)
 METRICS = {
     "final_value": ("eur", "Final value", "Végérték"),
+    "final_value_mhuf": ("num", "Final value (million HUF)", "Végérték (millió Ft)"),
     "deposits": ("eur", "Total deposits", "Összes befizetés"),
     "xirr": ("pct", "XIRR (money-weighted)", "XIRR (pénzsúlyozott)"),
     "cagr": ("pct", "CAGR (time-weighted)", "CAGR (idősúlyozott)"),
@@ -28,7 +29,7 @@ METRICS = {
     "geo_binary": ("num", "Binary dominance / N", "Binary dominance / N"),
     "geo_duration": ("num", "Duration first / N", "Duration first / N"),
 }
-HEADLINE = ["final_value", "deposits", "xirr", "cagr", "volatility", "sharpe", "sortino", "max_drawdown", "max_drawdown_days", "calmar"]
+HEADLINE = ["final_value", "final_value_mhuf", "deposits", "xirr", "cagr", "volatility", "sharpe", "sortino", "max_drawdown", "max_drawdown_days", "calmar"]
 TRADING = ["win_rate", "profit_factor", "trades", "exposure", "fees", "dividend_tax"]
 GEOMETRIC = ["geo_raw", "geo_binary", "geo_duration"]
 

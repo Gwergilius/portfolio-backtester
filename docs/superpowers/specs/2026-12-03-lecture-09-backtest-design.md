@@ -9,11 +9,11 @@
 ## Decisions
 
 - Portfolio: MSFT, AAPL, JNJ, PG, KO, JPM, V, HD, XOM, NEE. Data: Yahoo Finance, 2015 warm-up, evaluation 2016-01-01 to 2026-11-30.
-- 250 EUR on the first trading day of each month, split into 10 equal per-stock sleeves; fractional shares; no rebalancing; a sleeve out of the market holds cash.
+- A fixed HUF 100,000 on the first trading day of each month, split into 10 equal per-stock sleeves; fractional shares; no rebalancing; a sleeve out of the market holds cash.
 - Strategies: buy and hold, EMA 12/26, SMA 50/200, RSI 14 (enter < 30, exit > 70). Signal at the close, fill at the next open.
 - Costs: conversion 0.5% on every buy, sale and dividend, slippage 0.05%, commission 0, dividend withholding 30%. The account is simulated in EUR; idle cash is EUR and earns nothing.
 - Benchmarks: SPY bought monthly with the same costs; 13-week US T-bill (^IRX).
-- Added 2026-12-03, `HU gov`: the money is already in HUF, so each deposit (the HUF value of 250 EUR) is held without conversion fee in government paper maturing on the last day; yield locked from the previous month-end MNB/ÁKK reference curve (`data/mnb_benchmark_yields.xls`), interpolated; simple up to one year, compounded above; valued in EUR at EURHUF=X, not repriced.
+- Added 2026-12-03, `HU gov`: the money is already in HUF, so each deposit is held without conversion fee in government paper maturing on the last day; yield locked from the previous month-end MNB/ÁKK reference curve (`data/mnb_benchmark_yields.xls`), interpolated; simple up to one year, compounded above; valued in EUR at EURHUF=X, not repriced.
 - Reporting currency EUR (EURUSD=X). In-sample 2016-2021, out-of-sample 2022-2026 (no parameter is fitted; lecture defaults).
 - Metrics on time-weighted returns: CAGR, volatility, Sharpe, Sortino, max drawdown and duration, Calmar, win rate, profit factor, trades, exposure, XIRR, three geometric losses (lambda 1.5, divided by N).
 - Extras: cost sensitivity; cross-check of one stock against Backtesting.py.

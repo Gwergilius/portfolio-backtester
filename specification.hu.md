@@ -25,7 +25,7 @@
 
 ## 1. Cél
 
-**Alapkérdés:** ha havonta fix összeget (alapesetben 250 EUR) fektetek be amerikai részvényekbe, TBSZ-en, XTB-n, akkor melyik szabályrendszer ad a költségek és adók után jobb eredményt, mint az állampapír és mint egy indexkövető ETF?
+**Alapkérdés:** ha havonta fix összeget (alapesetben 100 000 Ft) fektetek be amerikai részvényekbe, TBSZ-en, XTB-n, akkor melyik szabályrendszer ad a költségek és adók után jobb eredményt, mint az állampapír és mint egy indexkövető ETF?
 
 A projekt két dolgot ad:
 
@@ -68,7 +68,7 @@ Minden díj és adókulcs konfigurációs paraméter, nem kódba égetett érté
 
 ## 3. Befektetési modell
 
-- **Befizetés:** minden hónap első kereskedési napján, alapesetben 250 EUR.
+- **Befizetés:** minden hónap első kereskedési napján, alapesetben 100 000 Ft.
 - **Egész darabok:** csak teljes részvény vehető. A maradék készpénz átvihető a következő időszakra.
 - **Kevés megbízás:** döntésenként legfeljebb 3 vétel.
 - **Elérhetőség:** ha a legjobb jelölt drágább a rendelkezésre álló pénznél, a stratégia a következő megfizethető jelöltet veszi. A jelentés mutatja, hányszor történt ez, mert torzíthatja a portfóliót az olcsóbb árfolyamú papírok felé.
@@ -213,7 +213,7 @@ Minden stratégia és benchmark **ugyanazzal a függvénnyel** számolódik.
 | Dimenzió | Értékek | Alapeset |
 |---|---|---|
 | Döntési gyakoriság | heti, havi, negyedéves | havi |
-| Havi befizetés | 100, 250, 500, 1000 EUR | 250 |
+| Havi befizetés | 50, 100, 200, 400 ezer Ft | 100 ezer |
 | Darabszám | egész, tört | egész |
 | Osztalékadó | 30%, 15% | 30% |
 
@@ -320,7 +320,7 @@ A pontszámok normalizálása (például percentilis rang), a szektorbesorolás 
 | Az EDGAR-mezőnevek cégenként eltérnek | M1-ben mezőleképezés és hiányjelentés; a hiányos cég kimarad |
 | A tesztidőszak nagyrészt emelkedő piac | a 2020-as és 2022-es esést külön is bemutatni |
 | Sok kipróbált változat, véletlen "győztes" | zárt teszt, változatszám közlése |
-| 250 EUR + egész darab: szétszórt vagy torz portfólió | a tört és egész darabos futás összevetése |
+| 100 000 Ft + egész darab: szétszórt vagy torz portfólió | a tört és egész darabos futás összevetése |
 | Az ML és a genetikus rész sok időt visz el | M3 önmagában is beadható |
 
 ## 13. Későbbi ötletek (nem része a vállalásnak)

@@ -24,7 +24,7 @@
 
 ## 1. Goal
 
-**Core question:** if I invest a fixed amount every month (base case 250 EUR) in US stocks, on a TBSZ account at XTB, which rule set beats government bills and an index ETF after costs and taxes?
+**Core question:** if I invest a fixed amount every month (base case HUF 100,000) in US stocks, on a TBSZ account at XTB, which rule set beats government bills and an index ETF after costs and taxes?
 
 TBSZ is the Hungarian long-term investment account: gains are tax-free after five years.
 
@@ -69,7 +69,7 @@ Every fee and tax rate is a configuration parameter, never hard-coded.
 
 ## 3. Investment model
 
-- **Deposit:** on the first trading day of each month, base case 250 EUR.
+- **Deposit:** on the first trading day of each month, base case HUF 100,000.
 - **Whole shares:** only whole shares can be bought. Leftover cash carries over.
 - **Few orders:** at most 3 buys per decision.
 - **Affordability:** if the best candidate costs more than the available cash, the strategy buys the next affordable one. The report shows how often this happened, because it can tilt the portfolio towards low-priced stocks.
@@ -214,7 +214,7 @@ Every strategy and benchmark is computed **with the same function**.
 | Dimension | Values | Base case |
 |---|---|---|
 | Decision frequency | weekly, monthly, quarterly | monthly |
-| Monthly deposit | 100, 250, 500, 1000 EUR | 250 |
+| Monthly deposit | HUF 50, 100, 200, 400 thousand | 100 thousand |
 | Share count | whole, fractional | whole |
 | Dividend tax | 30%, 15% | 30% |
 
@@ -321,7 +321,7 @@ Score normalisation (for example percentile rank), source of sector classificati
 | EDGAR field names differ between companies | field mapping and gap report in M1; a company with gaps is left out |
 | The test period is mostly a rising market | show the 2020 and 2022 declines separately |
 | Many variants tried, a random "winner" | held-out test, report the number of variants |
-| 250 EUR + whole shares: scattered or skewed portfolio | compare fractional and whole-share runs |
+| HUF 100,000 + whole shares: scattered or skewed portfolio | compare fractional and whole-share runs |
 | ML and genetic parts consume much time | M3 alone is submittable |
 
 ## 13. Later ideas (not committed)
