@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="{{ lang }}">
+<head>
+<meta charset="utf-8">
+<title>{{ t.title }}</title>
+<style>
+  @page { size: A4; margin: 14mm 14mm 16mm; @bottom-right { content: counter(page); font: 8pt "Segoe UI", sans-serif; color: #777; } }
+  body { font: 9.5pt/1.45 "Segoe UI", Arial, sans-serif; color: #1c1c1c; margin: 0; }
+  header { border-bottom: 3px solid #2a78d6; padding-bottom: 8px; margin-bottom: 14px; }
+  h1 { font-size: 19pt; margin: 0 0 4px; line-height: 1.2; }
+  h2 { font-size: 13pt; color: #1d558f; margin: 0 0 8px; break-after: avoid; }
+  h3 { font-size: 10.5pt; margin: 12px 0 5px; break-after: avoid; }
+  .sub { color: #555; }
+  section { margin-bottom: 14px; }
+  .page { break-before: page; }
+  .tiles { display: flex; gap: 8px; margin: 10px 0 4px; }
+  .tile { flex: 1; border: 1px solid #d9d9d9; border-top: 3px solid #2a78d6; border-radius: 4px; padding: 7px 9px; }
+  .tile .label { font-size: 8pt; color: #666; }
+  .tile .value { font-size: 15pt; font-weight: 600; }
+  .tile .ref { font-size: 8.5pt; color: #666; }
+  table { border-collapse: collapse; width: 100%; font-size: 8.3pt; font-variant-numeric: tabular-nums; break-inside: avoid; }
+  th, td { padding: 2.5px 6px; border-bottom: 1px solid #e3e3e3; text-align: right; }
+  th { background: #f2f5f9; font-weight: 600; text-align: right; }
+  thead tr { text-align: right; }
+  tbody th { background: none; font-weight: 500; text-align: left; white-space: nowrap; }
+  .text td { text-align: left; }
+  svg { width: 100%; height: auto; break-inside: avoid; }
+  ul { margin: 4px 0; padding-left: 18px; }
+  li { margin-bottom: 3px; }
+  .note { font-size: 8pt; color: #666; }
+</style>
+</head>
+<body>
+<header>
+  <h1>{{ t.title }}</h1>
+  <div class="sub">{{ t.subtitle }}</div>
+  <div class="sub">{{ author }} · {{ t.date_label }}: {{ date }}</div>
+</header>
+
+<section>
+  <h2>{{ t.h_summary }}</h2>
+  <p>{{ t.question }}</p>
+  <p>{{ t.answer }}</p>
+  <div class="tiles">
+  {% for label, main, ref in tiles %}
+    <div class="tile"><div class="label">{{ label }}</div><div class="value">{{ main }}</div><div class="ref">({{ ref }})</div></div>
+  {% endfor %}
+  </div>
+  <div class="note">{{ t.tile_note }}</div>
+</section>
+
+<section>
+  <h2>{{ t.h_method }}</h2>
+  <ul>{% for item in t.method %}<li>{{ item }}</li>{% endfor %}</ul>
+</section>
+
+<section class="page">
+  <h2>{{ t.h_results }}</h2>
+  {{ charts.value }}
+  {{ tables.headline }}
+  <h3>{{ t.h_trading }}</h3>
+  {{ tables.trading }}
+  <ul>{% for item in t.observations %}<li>{{ item }}</li>{% endfor %}</ul>
+</section>
+
+<section class="page">
+  <h2>{{ t.h_risk }}</h2>
+  {{ charts.drawdown }}
+  {{ charts.geometric }}
+  <h3>{{ t.h_geometric }}</h3>
+  {{ tables.geometric }}
+</section>
+
+<section class="page">
+  <h2>{{ t.h_robust }}</h2>
+  <h3>{{ t.h_periods }}</h3>
+  {{ tables.periods }}
+  <p>{{ t.periods_note }}</p>
+  <h3>{{ t.h_costs }}</h3>
+  {{ charts.cost }}
+  {{ tables.costs }}
+  <h3>{{ t.h_crosscheck }}</h3>
+  {{ tables.crosscheck }}
+</section>
+
+<section class="page">
+  <h2>{{ t.h_conclusion }}</h2>
+  <ul>{% for item in t.conclusion %}<li>{{ item }}</li>{% endfor %}</ul>
+  <h3>{{ t.h_checklist }}</h3>
+  <table class="text">{% for question, answer in t.checklist %}<tr><td>{{ question }}</td><td>{{ answer }}</td></tr>{% endfor %}</table>
+  <h3>{{ t.h_limits }}</h3>
+  <ul>{% for item in t.limits %}<li>{{ item }}</li>{% endfor %}</ul>
+  <p class="note">{{ t.disclaimer }}</p>
+</section>
+</body>
+</html>

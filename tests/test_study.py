@@ -1,0 +1,80 @@
+"""The study on a synthetic market."""
+
+from dataclasses import replace
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from backtester.market import Market
+from backtester.study import STRATEGIES, run_study
+
+DAYS = pd.bdate_range("2015-01-01", "2023-12-29")
+CONFIG = {
+    "tickers": ["A", "B"], "benchmark": "SPY", "start": "2016-01-01", "end": "2023-12-29",
+    "out_of_sample_start": "2022-01-01", "monthly_eur": 250,
+    "costs": {"fx_fee": 0.005, "commission": 0.0, "slippage": 0.0005, "dividend_tax": 0.30},
+    "fx_fee_levels": [0.0, 0.01], "loss_lambda": 1.5, "crosscheck_ticker": "A",
+}
+
+
+def market(close):
+    frame = pd.DataFrame({"Open": close, "High": close * 1.01, "Low": close * 0.99, "Close": close, "Volume": 1000.0, "Dividends": 0.0}, index=DAYS)
+    yields = pd.DataFrame({1.0: 0.0}, index=pd.date_range("2014-12-31", DAYS[-1], freq="ME"))
+    return Market(
+        {name: frame for name in ("A", "B", "SPY")},
+        pd.Series(1.25, index=DAYS), pd.Series(0.0, index=DAYS), pd.Series(400.0, index=DAYS), yields,
+    )
+
+
+@pytest.fixture(scope="module")
+def flat():
+    return run_study(market(np.full(len(DAYS), 100.0)), CONFIG)
+
+
+@pytest.fixture(scope="module")
+def waves():
+    return run_study(market(100 + 20 * np.sin(np.arange(len(DAYS)) / 40)), CONFIG)
+
+
+def test_flat_market_loses_exactly_the_costs(flat):
+    row = flat.summary.loc["Buy & Hold"]
+    assert row.deposits == 250 * 96
+    assert row.final_value == pytest.approx(250 * 96 / (1.005 * 1.0005))
+
+
+def test_tbill_without_interest_loses_only_the_conversion_fee(flat):
+    assert flat.summary.loc["T-bill"].final_value == pytest.approx(250 * 96 / 1.005)
+
+
+def test_every_strategy_and_benchmark_is_reported(waves):
+    assert list(waves.summary.index) == [*STRATEGIES, "SPY", "T-bill", "HU gov"]
+    assert set(waves.periods.period) == {"in-sample", "out-of-sample"}
+    assert list(waves.costs.index) == [0.0, 0.01]
+    assert (waves.costs.loc[0.0] >= waves.costs.loc[0.01]).all()
+    assert list(waves.crosscheck.index) == ["own simulator", "Backtesting.py"]
+
+
+def test_crosscheck_agrees_with_backtesting_py(waves):
+    own, library = waves.crosscheck.total_return
+    assert own == pytest.approx(library, abs=0.03)
+
+
+def test_idle_cash_is_held_in_eur():
+    """A rule that never buys must end with exactly the deposits, whatever EUR/USD does."""
+    flat_usd = market(np.full(len(DAYS), 100.0))
+    moving = replace(flat_usd, eurusd=pd.Series(np.linspace(1.0, 1.5, len(DAYS)), index=DAYS))
+    row = run_study(moving, CONFIG).summary.loc["RSI 30/70"]  # flat prices: RSI never enters
+    assert row.final_value == pytest.approx(row.deposits)
+
+
+def test_government_paper_without_interest_loses_only_the_conversion_fee(flat):
+    assert flat.summary.loc["HU gov"].final_value == pytest.approx(250 * 96 / 1.005)
+
+
+def test_a_weaker_forint_lowers_the_euro_value_but_not_the_forint_value():
+    base = market(np.full(len(DAYS), 100.0))
+    weaker = replace(base, eurhuf=pd.Series(np.linspace(300.0, 450.0, len(DAYS)), index=DAYS))
+    study = run_study(weaker, CONFIG)
+    assert study.summary.loc["HU gov"].final_value < 250 * 96 / 1.005
+    assert study.hu_gov["huf_xirr"] < 0 < study.hu_gov["huf_final"]

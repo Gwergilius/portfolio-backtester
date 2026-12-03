@@ -11,7 +11,7 @@
 
 Havi befektetési stratégiákat hasonlít össze amerikai részvények időpont szerinti univerzumán, állampapírokhoz és egy indexkövető ETF-hez mérve, a magyar tartós befektetési számla (TBSZ) költségeivel és adóival.
 
-**Állapot:** tervezés. Kód még nincs.
+**Állapot:** a 9. alkalom házi feladatának backtestje elkészült ([házi feladat](homework/lecture-09/README.hu.md)); az M1 univerzum terv szinten van.
 
 ## Dokumentumok
 
