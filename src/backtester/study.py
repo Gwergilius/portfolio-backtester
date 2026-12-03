@@ -5,7 +5,7 @@ from dataclasses import dataclass, replace
 import pandas as pd
 from backtesting import Backtest, Strategy
 
-from backtester import metrics, signals
+from backtester import government, metrics, signals
 from backtester.market import Market
 from backtester.simulator import Costs, simulate
 
@@ -29,6 +29,7 @@ class Study:
     costs: pd.DataFrame
     crosscheck: pd.DataFrame
     rf_annual: float
+    hu_gov: dict
 
 
 @dataclass(frozen=True)
@@ -50,6 +51,7 @@ def run_study(market: Market, config: dict) -> Study:
     runs = {name: _simulate(market, config["tickers"], rule, deposits_eur, costs) for name, rule in STRATEGIES.items()}
     runs["SPY"] = _simulate(market, [config["benchmark"]], signals.buy_and_hold, deposits_eur, costs)
     runs["T-bill"] = _tbill(market, deposits_eur, eurusd, costs.fx_fee)
+    runs["HU gov"], hu_gov = _government(market, deposits_eur, costs.fx_fee)
 
     equity = pd.DataFrame({name: (1 + run.returns).cumprod() for name, run in runs.items()})
     summary, periods = [], []
@@ -90,6 +92,7 @@ def run_study(market: Market, config: dict) -> Study:
         costs=sensitivity,
         crosscheck=_crosscheck(market.bars[config["crosscheck_ticker"]].reindex(calendar)),
         rf_annual=rf,
+        hu_gov=hu_gov,
     )
 
 
@@ -125,6 +128,24 @@ def _tbill(market: Market, deposits_eur: pd.Series, eurusd: pd.Series, fx_fee: f
     value = pd.Series(balances, index=deposits_eur.index) / eurusd
     fees = (deposits_eur * (1 - 1 / (1 + fx_fee))).sum()
     return _Run(value, metrics.twr_returns(value, deposits_eur), {"fees": fees})
+
+
+def _government(market: Market, deposits_eur: pd.Series, fx_fee: float) -> tuple[_Run, dict]:
+    """EUR deposits converted to HUF, held in government paper maturing on the last day."""
+    rate = market.eurhuf.reindex(deposits_eur.index)
+    gross_huf = deposits_eur * rate
+    value_huf = government.held_to_maturity(gross_huf / (1 + fx_fee), market.hu_yields, deposits_eur.index[-1])
+    value = value_huf / rate
+    flows = pd.concat([-gross_huf[gross_huf > 0], pd.Series([value_huf.iloc[-1]], index=[deposits_eur.index[-1]])])
+    forint = {
+        "huf_deposits": gross_huf.sum(),
+        "huf_final": value_huf.iloc[-1],
+        "huf_xirr": metrics.xirr(flows),
+        "eurhuf_start": rate.iloc[0],
+        "eurhuf_end": rate.iloc[-1],
+    }
+    fees = (deposits_eur * (1 - 1 / (1 + fx_fee))).sum()
+    return _Run(value, metrics.twr_returns(value, deposits_eur), {"fees": fees}), forint
 
 
 def _crosscheck(bars: pd.DataFrame, cash: float = 1_000_000.0, commission: float = 0.005) -> pd.DataFrame:

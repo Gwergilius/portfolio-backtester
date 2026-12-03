@@ -21,6 +21,8 @@ pytest
 python homework/lecture-09/build.py
 ```
 
+A magyar referenciahozamok a [mnb_benchmark_yields.xls](../../data/mnb_benchmark_yields.xls) fájlból jönnek, amely kézzel lett letöltve az [MNB statisztikai oldaláról](https://statisztika.mnb.hu/publikacios-temak/kamatlabak_-penz-es-tokepiaci-adatok/allampapirpiaci-referenciahozamok/allampapirpiaci-referenciahozamok) (forrás: ÁKK).
+
 API-kulcs nem kell. Az adat egyszer töltődik le a Yahoo Finance-ről, és a `%LOCALAPPDATA%\portfolio-backtester\data` mappában (vagy a `BACKTESTER_DATA_DIR`-ben) tárolódik. A beállítások a [lecture09.yaml](../../config/lecture09.yaml) fájlban vannak.
 
 A következtetések kézzel írt szövegek; a generálás hibával leáll, ha az adat már nem támasztja alá őket.

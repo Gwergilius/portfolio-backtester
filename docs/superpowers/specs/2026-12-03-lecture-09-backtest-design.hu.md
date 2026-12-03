@@ -13,6 +13,7 @@
 - Stratégiák: vedd meg és tartsd, EMA 12/26, SMA 50/200, RSI 14 (belépés < 30, kilépés > 70). Jel a záróárból, teljesülés a következő nyitón.
 - Költségek: devizaváltás 0,5% minden vételnél, eladásnál és osztaléknál, csúszás 0,05%, jutalék 0, osztalékadó 30%. A számla szimulációja euróban folyik; a pihenő készpénz euró és nem kamatozik.
 - Benchmarkok: havonta vett SPY azonos költségekkel; 13 hetes amerikai kincstárjegy (^IRX).
+- Hozzáadva 2026-12-03, `HU gov`: minden befizetés forintra váltva (0,5% díj), az utolsó napon lejáró állampapírban; a hozam az előző hónapvégi MNB/ÁKK referenciagörbéből rögzítve (`data/mnb_benchmark_yields.xls`), interpolálva; egy évig egyszerű, felette kamatos; euróban EURHUF=X árfolyamon értékelve, átárazás nélkül.
 - A jelentés devizaneme EUR (EURUSD=X). In-sample 2016–2021, out-of-sample 2022–2026 (nincs illesztett paraméter, a tanfolyami alapértékek).
 - Mutatók az idősúlyozott hozamokon: CAGR, volatilitás, Sharpe, Sortino, max. visszaesés és hossza, Calmar, win rate, profit factor, ügyletszám, kitettség, XIRR, három geometrikus veszteség (lambda 1,5, N-nel osztva).
 - Pluszok: költségérzékenység; egy papíron összevetés a Backtesting.py-jal.

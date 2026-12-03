@@ -8,14 +8,20 @@ from pathlib import Path
 import pandas as pd
 import yfinance as yf
 
+from backtester.government import load_yields
+
+PROJECT = Path(__file__).resolve().parents[2]
+
 
 @dataclass(frozen=True)
 class Market:
-    """Daily bars per instrument, EUR/USD rate and the annual T-bill rate as a fraction."""
+    """Daily bars, EUR/USD and EUR/HUF rates, the annual T-bill rate and Hungarian yields (fractions)."""
 
     bars: dict[str, pd.DataFrame]
     eurusd: pd.Series
     tbill: pd.Series
+    eurhuf: pd.Series
+    hu_yields: pd.DataFrame
 
 
 def default_cache_dir() -> Path:
@@ -49,4 +55,5 @@ def load_market(config: dict, cache_dir: Path | None = None) -> Market:
     calendar = bars[config["benchmark"]].index
     eurusd = fetch("EURUSD=X")["Close"].reindex(calendar, method="ffill").bfill()
     tbill = fetch("^IRX")["Close"].reindex(calendar, method="ffill").bfill() / 100
-    return Market(bars, eurusd, tbill)
+    eurhuf = fetch("EURHUF=X")["Close"].reindex(calendar, method="ffill").bfill()
+    return Market(bars, eurusd, tbill, eurhuf, load_yields(PROJECT / config["hu_yields"]))

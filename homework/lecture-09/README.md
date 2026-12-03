@@ -21,6 +21,8 @@ pytest
 python homework/lecture-09/build.py
 ```
 
+Hungarian reference yields come from [mnb_benchmark_yields.xls](../../data/mnb_benchmark_yields.xls), downloaded by hand from the [MNB statistics page](https://statisztika.mnb.hu/publikacios-temak/kamatlabak_-penz-es-tokepiaci-adatok/allampapirpiaci-referenciahozamok/allampapirpiaci-referenciahozamok) (source: ÁKK).
+
 No API key is needed. Data is downloaded from Yahoo Finance once and cached in `%LOCALAPPDATA%\portfolio-backtester\data` (or `BACKTESTER_DATA_DIR`). Settings are in [lecture09.yaml](../../config/lecture09.yaml).
 
 The conclusions are written text; the build stops with an error if the data no longer supports them.

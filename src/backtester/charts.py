@@ -15,6 +15,7 @@ STYLES = {
     "RSI 30/70": {"color": "#4a3aa7"},
     "SPY": {"color": "#333333", "linestyle": "--"},
     "T-bill": {"color": "#999999", "linestyle": ":"},
+    "HU gov": {"color": "#a05a2c", "linestyle": "-."},
 }
 ABOVE, BELOW = "#1baf7a", "#eb6834"
 
