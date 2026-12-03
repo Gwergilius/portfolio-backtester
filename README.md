@@ -11,7 +11,7 @@
 
 Compares monthly-investment strategies on a point-in-time universe of US stocks, against government bills and an index ETF, with the costs and taxes of a Hungarian long-term investment account (TBSZ).
 
-**Status:** planning. No code yet.
+**Status:** the lecture 9 homework backtest is done ([homework](homework/lecture-09/README.md)); the M1 universe is planned.
 
 ## Documents
 

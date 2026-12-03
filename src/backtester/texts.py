@@ -1,0 +1,199 @@
+"""Hungarian and English wording of the notebooks and the report."""
+
+from backtester.study import STRATEGIES, Study
+from backtester.tables import fmt
+
+
+def check_claims(study: Study) -> None:
+    """Fail loudly if the data no longer supports the written conclusions."""
+    final, summary = study.summary.final_value, study.summary
+    periods = study.periods.set_index(["period", "name"])
+    inside, outside = periods.loc["in-sample"], periods.loc["out-of-sample"]
+    active = [name for name in STRATEGIES if name != "Buy & Hold"]
+    claims = {
+        "buy and hold beats SPY": final["Buy & Hold"] > final["SPY"],
+        "active rules trail SPY": all(final[name] < final["SPY"] for name in active),
+        "still behind without fees": all(study.costs[name].max() < final["SPY"] for name in active),
+        "RSI wins most trades": summary.win_rate["RSI 30/70"] > 0.7,
+        "buy and hold lead shrinks": outside.cagr["Buy & Hold"] - outside.cagr["SPY"] < inside.cagr["Buy & Hold"] - inside.cagr["SPY"],
+        "EMA loses since 2022": outside.cagr["EMA 12/26"] < 0,
+        "timing rules reduce drawdown": all(summary.max_drawdown[name] > summary.max_drawdown["SPY"] for name in active),
+    }
+    failed = [claim for claim, holds in claims.items() if not holds]
+    if failed:
+        raise AssertionError(f"conclusions are outdated: {failed}")
+
+
+def values(study: Study, lang: str) -> dict:
+    """Numbers quoted in the texts, formatted for the language."""
+    summary = study.summary
+    periods = study.periods.set_index(["period", "name"])
+    short = {"Buy & Hold": "bh", "SPY": "spy", "EMA 12/26": "ema", "SMA 50/200": "sma", "RSI 30/70": "rsi"}
+    result = {}
+    for name, key in short.items():
+        row = summary.loc[name]
+        result[f"{key}_final"] = fmt(row.final_value, "eur", lang)
+        result[f"{key}_dd"] = fmt(row.max_drawdown, "pct", lang)
+        for period, suffix in (("in-sample", "is"), ("out-of-sample", "oos")):
+            result[f"{key}_cagr_{suffix}"] = fmt(periods.loc[(period, name)].cagr, "pct", lang)
+    result["deposits"] = fmt(summary.deposits.iloc[0], "eur", lang)
+    result["ema_trades"] = fmt(summary.trades["EMA 12/26"], "int", lang)
+    result["ema_fees"] = fmt(summary.fees["EMA 12/26"], "eur", lang)
+    result["ema_free"] = fmt(study.costs["EMA 12/26"].iloc[0], "eur", lang)
+    result["rsi_win"] = fmt(summary.win_rate["RSI 30/70"], "pct", lang)
+    result["rsi_pf"] = fmt(summary.profit_factor["RSI 30/70"], "num", lang)
+    result["rsi_exposure"] = fmt(summary.exposure["RSI 30/70"], "pct", lang)
+    result["rf"] = fmt(study.rf_annual, "pct", lang)
+    return result
+
+
+TEXTS = {
+    "hu": {
+        "title": "Portfólió-backtest: tíz amerikai részvény, négy szabály",
+        "subtitle": "Kereskedőrobot-fejlesztés Pythonnal · 9. alkalom, házi feladat",
+        "date_label": "Készült",
+        "deposits": "befizetés",
+        "value_title": "A portfólió értéke (havi 250 € befizetéssel)",
+        "drawdown_title": "Visszaesés a korábbi csúcsról (%); a fekete vonal a SPY",
+        "geometric_title": "Előny / hátrány a SPY-hoz képest (indexpont, 100-ról indulva)",
+        "above": "a SPY felett",
+        "below": "a SPY alatt",
+        "cost_title": "Végérték a devizaváltási díj függvényében",
+        "fee_axis": "devizaváltási díj ügyletenként (%)",
+        "h_summary": "1. Összefoglaló",
+        "h_method": "2. Módszer",
+        "h_results": "3. Eredmények",
+        "h_risk": "4. Kockázat és út",
+        "h_robust": "5. Robusztusság",
+        "h_conclusion": "6. Következtetés",
+        "h_trading": "Ügyletek és költségek",
+        "h_geometric": "Geometrikus veszteségfüggvények a SPY-hoz képest (λ = 1,5, a napok számával osztva)",
+        "h_periods": "In-sample és out-of-sample",
+        "h_costs": "Költségérzékenység",
+        "h_crosscheck": "Ellenőrzés Backtesting.py-jal (MSFT, EMA 12/26, egyösszegű befektetés, osztalék nélkül)",
+        "h_checklist": "A 9. alkalom ellenőrzőlistája",
+        "h_limits": "Korlátok",
+        "tiles": ["Végérték", "CAGR", "Sharpe", "Max. visszaesés"],
+        "tile_note": "Vedd meg és tartsd (Buy & Hold); zárójelben a SPY.",
+        "question": "<b>A kérdés:</b> ha 2016 januárja és 2026 novembere között havonta 250 eurót teszek tíz amerikai részvénybe, javít-e az eredményen egy egyszerű időzítési szabály a puszta megtartáshoz és egy indexkövető ETF-hez képest?",
+        "answer": "<b>A válasz: nem.</b> A Buy &amp; Hold portfólió {deposits} befizetésből {bh_final} értéket ért el, a SPY {spy_final}-t. A három aktív szabály (EMA: {ema_final}, SMA: {sma_final}, RSI: {rsi_final}) mind elmaradt a SPY-tól. A Buy &amp; Hold előnyét a SPY-jal szemben viszont óvatosan kell olvasni: a tíz papírt mai tudással választottam ki.",
+        "method": [
+            "<b>Portfólió:</b> MSFT, AAPL (technológia), JNJ (egészségügy), PG, KO (alapvető fogyasztás), JPM, V (pénzügy), HD (ciklikus fogyasztás), XOM (energia), NEE (közmű).",
+            "<b>Befizetés:</b> minden hónap első kereskedési napján 250 €, tíz egyenlő „zsebre” osztva, törtrészvénnyel, újrasúlyozás nélkül. A piacon kívüli zseb készpénzt tart.",
+            "<b>Stratégiák:</b> Buy &amp; Hold; EMA 12/26 és SMA 50/200 keresztezés (bent, amíg a gyors átlag a lassú felett van); RSI(14) visszatérés (belépés 30 alatt, kilépés 70 felett). A jel a záróárból számolódik, a teljesülés a következő nap nyitóárán.",
+            "<b>Költségek:</b> devizaváltás 0,5% ügyletenként, csúszás 0,05%, jutalék 0, amerikai osztalékadó 30%; a készpénz nem kamatozik.",
+            "<b>Benchmarkok:</b> SPY havi vétellel azonos költségekkel; 13 hetes amerikai kincstárjegy (T-bill).",
+            "<b>Mérés:</b> a befizetés nem hozam, ezért a CAGR, a volatilitás, a Sharpe, a Sortino, a Calmar és a visszaesés az idősúlyozott napi hozamokból jön; Sharpe = (CAGR − r<sub>f</sub>) / σ, ahol r<sub>f</sub> = {rf}. A pénzsúlyozott hozamot az XIRR mutatja. Minden euróban értendő (Yahoo Finance árak és EUR/USD).",
+        ],
+        "observations": [
+            "<b>A Win Rate önmagában félrevezet.</b> Az RSI-szabály ügyleteinek {rsi_win}-a nyereséges (profit factor: {rsi_pf}), a végérték mégis {rsi_final} a SPY {spy_final} értékével szemben: a kitettsége csak {rsi_exposure}.",
+            "<b>A gyakori kereskedés drága.</b> Az EMA 12/26 {ema_trades} ügylete {ema_fees} költséget vitt el. Devizaváltási díj nélkül {ema_free} lett volna a végérték, ami így is elmarad a SPY-tól.",
+            "<b>A Buy &amp; Hold win rate-je semmit nem mond:</b> tíz, az időszak végén piaci áron lezártnak tekintett pozícióról van szó.",
+        ],
+        "periods_note": "Egyik szabály paraméterét sem illesztettem az adatokra (a tanfolyami alapértékek), így a két időszak a stabilitást mutatja. A Buy &amp; Hold előnye 2016–2021-ben nagy volt ({bh_cagr_is} a SPY {spy_cagr_is} értékével szemben), 2022 óta alig látszik ({bh_cagr_oos} és {spy_cagr_oos}). Az EMA 12/26 2022 óta veszteséges ({ema_cagr_oos}).",
+        "checklist": [
+            ("Van benchmark, és megvertük-e?", "SPY és T-bill; aktív szabály nem verte a SPY-t."),
+            ("Több mutatót nézünk, nem csak a hozamot?", "Igen, lásd a 3–4. fejezetet."),
+            ("A Win Rate mellett ott a Profit Factor?", "Igen."),
+            ("Elég ügylet van a következtetéshez?", "Az aktív szabályoknál igen; a Buy &amp; Hold-nál nem értelmezhető."),
+            ("Számoltunk jutalékkal és spreaddel?", "Devizaváltás és csúszás igen, érzékenységvizsgálattal."),
+            ("Out-of-sample adaton is megáll?", "Külön bemutatva 2022–2026."),
+            ("Stabil fennsíkon van a paraméter?", "Nem vizsgáltam, mert nem volt optimalizálás."),
+            ("Ugyanazzal a definícióval számoltunk mindenre?", "Igen, egyetlen függvénnyel."),
+        ],
+        "limits": [
+            "Túlélési és kiválasztási torzítás: a tíz cég ma ismert nyertes. Ez a Buy &amp; Hold javára torzít a SPY-jal szemben.",
+            "Törtrészvénnyel számoltam; XTB TBSZ-en csak egész darab vehető.",
+            "Egyetlen, nagyrészt emelkedő évtized; az eredmény nem általánosítható.",
+            "Az osztalék az ex-dátumon íródik jóvá; az adatok ingyenes Yahoo Finance adatok.",
+            "A magyar adókkal nem számoltam (a TBSZ feltételezése).",
+        ],
+        "conclusion": [
+            "Ezen az adaton az időzítési szabályok csökkentették a legnagyobb visszaesést (EMA: {ema_dd}, SMA: {sma_dd}, RSI: {rsi_dd}, SPY: {spy_dd}), de ezért a hozam jelentős részét feláldozták.",
+            "Havonta befizető, hosszú távú befektetőként a megtartás vagy egy indexkövető ETF a jobb kiindulás.",
+            "Következő lépés: havonta, az akkor ismert adatokból összeállított univerzum, hogy a kiválasztási torzítás eltűnjön; utána egész darabok és TBSZ-költségek.",
+        ],
+        "disclaimer": "Tanulási feladat, nem befektetési tanács.",
+    },
+    "en": {
+        "title": "Portfolio backtest: ten US stocks, four rules",
+        "subtitle": "Trading-robot development with Python · lecture 9 homework",
+        "date_label": "Date",
+        "deposits": "deposits",
+        "value_title": "Portfolio value (€250 deposited monthly)",
+        "drawdown_title": "Drawdown from the previous peak (%); the black line is SPY",
+        "geometric_title": "Lead / lag against SPY (index points, starting at 100)",
+        "above": "above SPY",
+        "below": "below SPY",
+        "cost_title": "Final value against the conversion fee",
+        "fee_axis": "conversion fee per trade (%)",
+        "h_summary": "1. Summary",
+        "h_method": "2. Method",
+        "h_results": "3. Results",
+        "h_risk": "4. Risk and path",
+        "h_robust": "5. Robustness",
+        "h_conclusion": "6. Conclusion",
+        "h_trading": "Trades and costs",
+        "h_geometric": "Geometric loss functions against SPY (λ = 1.5, divided by the number of days)",
+        "h_periods": "In-sample and out-of-sample",
+        "h_costs": "Cost sensitivity",
+        "h_crosscheck": "Cross-check with Backtesting.py (MSFT, EMA 12/26, lump sum, no dividends)",
+        "h_checklist": "Lecture 9 checklist",
+        "h_limits": "Limitations",
+        "tiles": ["Final value", "CAGR", "Sharpe", "Max drawdown"],
+        "tile_note": "Buy and hold; SPY in brackets.",
+        "question": "<b>Question:</b> if I put €250 a month into ten US stocks from January 2016 to November 2026, does a simple timing rule beat plain holding and an index ETF?",
+        "answer": "<b>Answer: no.</b> The buy-and-hold portfolio turned {deposits} of deposits into {bh_final}, SPY into {spy_final}. All three active rules (EMA: {ema_final}, SMA: {sma_final}, RSI: {rsi_final}) trailed SPY. Read the buy-and-hold lead over SPY with care: I picked the ten stocks with today's knowledge.",
+        "method": [
+            "<b>Portfolio:</b> MSFT, AAPL (technology), JNJ (health care), PG, KO (consumer staples), JPM, V (financials), HD (consumer discretionary), XOM (energy), NEE (utilities).",
+            "<b>Deposits:</b> €250 on the first trading day of each month, split into ten equal sleeves, fractional shares, no rebalancing. A sleeve out of the market holds cash.",
+            "<b>Strategies:</b> Buy &amp; Hold; EMA 12/26 and SMA 50/200 crossover (in while the fast average is above the slow one); RSI(14) reversion (enter below 30, leave above 70). Signal at the close, fill at the next open.",
+            "<b>Costs:</b> conversion 0.5% per trade, slippage 0.05%, commission 0, US dividend tax 30%; cash earns nothing.",
+            "<b>Benchmarks:</b> SPY bought monthly with the same costs; 13-week US treasury bill (T-bill).",
+            "<b>Measurement:</b> a deposit is not a return, so CAGR, volatility, Sharpe, Sortino, Calmar and drawdown come from daily time-weighted returns; Sharpe = (CAGR − r<sub>f</sub>) / σ with r<sub>f</sub> = {rf}. XIRR is the money-weighted return. Everything is in EUR (Yahoo Finance prices and EUR/USD).",
+        ],
+        "observations": [
+            "<b>Win rate alone misleads.</b> {rsi_win} of the RSI trades made money (profit factor {rsi_pf}), yet it ended at {rsi_final} against SPY's {spy_final}: its exposure is only {rsi_exposure}.",
+            "<b>Frequent trading is expensive.</b> The {ema_trades} trades of EMA 12/26 cost {ema_fees}. Without the conversion fee it would have ended at {ema_free}, still behind SPY.",
+            "<b>The buy-and-hold win rate says nothing:</b> it counts ten positions treated as closed at market price at the end.",
+        ],
+        "periods_note": "No rule's parameters were fitted to the data (lecture defaults), so the two periods show stability. Buy and hold led strongly in 2016–2021 ({bh_cagr_is} against SPY's {spy_cagr_is}) and barely since 2022 ({bh_cagr_oos} and {spy_cagr_oos}). EMA 12/26 has lost money since 2022 ({ema_cagr_oos}).",
+        "checklist": [
+            ("Is there a benchmark, and did we beat it?", "SPY and T-bill; no active rule beat SPY."),
+            ("Several metrics, not only return?", "Yes, see sections 3–4."),
+            ("Profit factor next to win rate?", "Yes."),
+            ("Enough trades for a conclusion?", "For the active rules yes; not meaningful for buy and hold."),
+            ("Commission and spread included?", "Conversion and slippage, with a sensitivity check."),
+            ("Does it hold out of sample?", "Shown separately for 2022–2026."),
+            ("Is the parameter on a stable plateau?", "Not examined, because nothing was optimised."),
+            ("Same definitions for everything?", "Yes, one function."),
+        ],
+        "limits": [
+            "Survivorship and selection bias: the ten companies are winners known today. This favours buy and hold over SPY.",
+            "Fractional shares assumed; XTB TBSZ allows whole shares only.",
+            "A single, mostly rising decade; not to be generalised.",
+            "Dividends are credited on the ex-date; the data is free Yahoo Finance data.",
+            "Hungarian taxes are not modelled (TBSZ assumed).",
+        ],
+        "conclusion": [
+            "On this data the timing rules reduced the deepest drawdown (EMA: {ema_dd}, SMA: {sma_dd}, RSI: {rsi_dd}, SPY: {spy_dd}) but gave up much of the return for it.",
+            "For a long-term investor depositing monthly, holding or an index ETF is the better starting point.",
+            "Next step: a universe rebuilt monthly from data known at the time, to remove the selection bias; then whole shares and TBSZ costs.",
+        ],
+        "disclaimer": "A learning exercise, not investment advice.",
+    },
+}
+
+
+def texts(study: Study, lang: str) -> dict:
+    """The wording of one language with the numbers filled in."""
+    numbers = values(study, lang)
+
+    def fill(item):
+        if isinstance(item, str):
+            return item.format(**numbers)
+        if isinstance(item, list):
+            return [fill(part) for part in item]
+        return item
+
+    return {key: fill(item) for key, item in TEXTS[lang].items()}
