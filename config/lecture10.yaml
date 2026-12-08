@@ -1,0 +1,19 @@
+tickers: [MCD, KO, VZ]
+as_of: 2026-12-07  # last closed trading day when the homework was prepared
+thresholds:
+  band: [1.5, 5.0]  # filter 4, multiples of the S&P 500 yield
+  total_return: 0.09  # filter 5
+  payout_limit: 0.75  # filter 6
+  flip_margin: 0.0005  # report filter 4 results that would change within this error of the index yield
+spy_expense_ratio: 0.0009  # added to SPY's yield when multpl.com is unreachable
+risk_premium: 0.045  # own filter 5 threshold: 10-year Treasury yield plus this
+sensitivity:
+  total_return: [0.08, 0.09, 0.10]
+  payout_limit: [0.60, 0.75, 0.90]
+special_dividends:
+  MSFT: ["2004-11-15"]  # one-off USD 3 per share
+msft_check: {as_of: 2026-09-29, sp500_yield: 0.0106}  # the class cheatsheet
+author: Gergely Z. Tóth
+# One-off payments that depressed Yahoo's free cash flow (USD), from the companies' annual results releases
+fcf_one_offs:
+  KO: {2024: 6.0e+9, 2025: 6.1e+9}  # IRS tax litigation deposit; fairlife contingent consideration

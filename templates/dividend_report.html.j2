@@ -1,0 +1,95 @@
+{% macro rich(text) %}{% set parts = text.split('**') %}{% for part in parts %}{% if loop.index0 % 2 %}<b>{{ part }}</b>{% else %}{{ part }}{% endif %}{% endfor %}{% endmacro %}
+{% macro bullets(items) %}<ul>{% for item in items %}<li>{{ rich(item) }}</li>{% endfor %}</ul>{% endmacro %}
+<!DOCTYPE html>
+<html lang="{{ lang }}">
+<head>
+<meta charset="utf-8">
+<title>{{ t.title }}</title>
+<style>
+  @page { size: A4; margin: 13mm 13mm 15mm; @bottom-right { content: counter(page); font: 8pt "Segoe UI", sans-serif; color: #777; } }
+  body { font: 9.3pt/1.4 "Segoe UI", Arial, sans-serif; color: #1c1c1c; margin: 0; }
+  header { border-bottom: 3px solid #2a78d6; padding-bottom: 8px; margin-bottom: 12px; }
+  h1 { font-size: 18pt; margin: 0 0 4px; line-height: 1.2; }
+  h2 { font-size: 13pt; color: #1d558f; margin: 0 0 8px; break-after: avoid; }
+  .sub { color: #555; }
+  section { margin-bottom: 14px; }
+  .page { break-before: page; }
+  .tiles { display: flex; gap: 7px; margin: 0 0 9px; }
+  .tile { flex: 1; border: 1px solid #d9d9d9; border-top: 3px solid #2a78d6; border-radius: 4px; padding: 5px 8px; }
+  .tile .label { font-size: 7.5pt; color: #666; }
+  .tile .value { font-size: 11pt; font-weight: 600; }
+  table { border-collapse: collapse; width: 100%; font-size: 8pt; font-variant-numeric: tabular-nums; break-inside: avoid; }
+  th, td { padding: 3px 5px; border-bottom: 1px solid #e3e3e3; text-align: left; vertical-align: top; }
+  th { background: #f2f5f9; font-weight: 600; }
+  tbody th { background: none; }
+  thead tr { text-align: left; }
+  .board th, .board td { text-align: center; font-size: 9.5pt; padding: 5px; }
+  svg { width: 100%; height: auto; break-inside: avoid; }
+  ul { margin: 6px 0; padding-left: 18px; }
+  li { margin-bottom: 3px; }
+  .note { font-size: 8pt; color: #666; }
+  a { color: #1d558f; }
+</style>
+</head>
+<body>
+<header>
+  <h1>{{ t.title }}</h1>
+  <div class="sub">{{ t.subtitle }}</div>
+  <div class="sub">{{ author }} · {{ t.date_label }}: {{ date }}</div>
+</header>
+
+<section>
+  <h2>{{ t.h_summary }}</h2>
+  <div class="board">{{ scoreboard }}</div>
+  {{ bullets(t.summary) }}
+</section>
+
+<section>
+  <h2>{{ t.h_method }}</h2>
+  {{ bullets(t.method) }}
+</section>
+
+{% for stock in stocks %}
+<section class="page">
+  <h2>{{ stock.heading }}</h2>
+  <div class="tiles">
+  {% for label, value in stock.tiles %}
+    <div class="tile"><div class="label">{{ label }}</div><div class="value">{{ value }}</div></div>
+  {% endfor %}
+  </div>
+  {{ stock.table }}
+  {{ bullets(stock.points) }}
+  {{ stock.chart }}
+</section>
+{% endfor %}
+
+<section class="page">
+  <h2>{{ t.h_threshold }}</h2>
+  {{ bullets(t.threshold) }}
+</section>
+
+<section>
+  <h2>{{ t.h_sensitivity }}</h2>
+  <div class="board">{{ total }}</div>
+  <br>
+  <div class="board">{{ payout }}</div>
+  <p class="note">{{ t.sensitivity_note }}</p>
+</section>
+
+<section>
+  <h2>{{ t.h_pitfalls }}</h2>
+  {{ bullets(t.pitfalls) }}
+</section>
+
+<section>
+  <h2>{{ t.h_limits }}</h2>
+  {{ bullets(t.limits) }}
+  <p class="note">{{ t.disclaimer }}</p>
+</section>
+
+<section class="note">
+  <b>{{ t.h_sources }}.</b> {{ t.sources_note }}
+  {% for name, url in t.sources %}<a href="{{ url }}">{{ name }}</a>{% if not loop.last %} · {% endif %}{% endfor %}
+</section>
+</body>
+</html>
