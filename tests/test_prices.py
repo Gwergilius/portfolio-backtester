@@ -95,3 +95,16 @@ def test_predecessor_file_is_read_as_a_mapping(tmp_path):
     path = tmp_path / "p.csv"
     path.write_text("ticker,predecessor,note\nAPTV,DLPH,renamed\nWYND,WYN,\n", encoding="utf-8")
     assert load_price_predecessors(path) == {"APTV": "DLPH", "WYND": "WYN"}
+
+
+def test_predecessor_without_splits_leaves_the_own_splits_untouched(tmp_path):
+    own = pd.Series([2.0], index=pd.to_datetime(["2019-01-02"]))
+    loaders = {"NEW": own, "OLD": pd.Series(dtype=float)}
+    store = PriceStore(DataCache(tmp_path), lambda t: BARS[t], lambda t: loaders[t], predecessors={"NEW": "OLD"})
+    assert list(store.splits("NEW").values) == [2.0]
+
+
+def test_own_empty_splits_and_predecessor_splits_combine(tmp_path):
+    loaders = {"NEW": pd.Series(dtype=float), "OLD": pd.Series([3.0], index=pd.to_datetime(["2018-05-31"]))}
+    store = PriceStore(DataCache(tmp_path), lambda t: BARS[t], lambda t: loaders[t], predecessors={"NEW": "OLD"})
+    assert list(store.splits("NEW").values) == [3.0]

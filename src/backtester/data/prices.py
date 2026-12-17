@@ -61,6 +61,10 @@ class PriceStore:
                     own_bars = pd.DataFrame()
                 first_bar = own_bars.index.min() if not own_bars.empty else pd.Timestamp.max
                 earlier = self._split_loader(old)
+                if earlier.empty:
+                    earlier = pd.Series(dtype=float, index=pd.DatetimeIndex([]))
+                if series.empty:
+                    series = pd.Series(dtype=float, index=pd.DatetimeIndex([]))
                 series = pd.concat([earlier[earlier.index < first_bar], series]).sort_index()
             return {"splits": [[ts.strftime("%Y-%m-%d"), float(r)] for ts, r in series.items()]}
 
