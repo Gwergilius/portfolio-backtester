@@ -2,6 +2,7 @@
 [spec]: specification.hu.md
 [plan-m1]: docs/superpowers/plans/2026-12-03-m1-data-and-universe.hu.md
 [readme-en]: README.md
+[project-doc]: docs/project-document.hu.md
 
 <!-- Image links -->
 
@@ -15,6 +16,7 @@ Havi befektetési stratégiákat hasonlít össze amerikai részvények időpont
 
 ## Dokumentumok
 
+- [Projektdokumentum (állapot, ütemezés)][project-doc]
 - [Projektspecifikáció][spec]
 - [M1 megvalósítási terv: adatok és univerzum][plan-m1]
 
