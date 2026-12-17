@@ -172,6 +172,8 @@ def test_candidates_have_proper_dtypes():
 def test_company_with_two_ciks_is_evaluated_from_the_merged_facts():
     full = good_facts()
     equity = {"StockholdersEquity": full["facts"]["us-gaap"].pop("StockholdersEquity")}
+    for entry in equity["StockholdersEquity"]["units"]["USD"]:
+        entry["filed"] = "2020-01-15"  # the predecessor filed before the successor's first filing (2020-02-15)
     old, new = {"facts": {"us-gaap": equity}}, full
 
     class SplitFacts(FakeEdgar):

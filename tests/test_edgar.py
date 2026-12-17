@@ -92,17 +92,31 @@ def test_load_cik_overrides_groups_several_rows_of_a_ticker_in_file_order(tmp_pa
     assert load_cik_overrides(path) == {"WRK": [1732845, 1636023], "FB": [1326801]}
 
 
-def test_merge_company_facts_concatenates_entries_and_lets_the_primary_win_ties():
-    def doc(val):
-        return {"facts": {"us-gaap": {"NetIncomeLoss": {"units": {"USD": [
-            {"start": "2019-01-01", "end": "2019-12-31", "val": val, "filed": "2020-02-01"}]}}}}}
+def _doc(concept, entries, taxonomy="us-gaap", unit="USD"):
+    return {"facts": {taxonomy: {concept: {"units": {unit: entries}}}}}
 
-    other = {"facts": {"us-gaap": {"Revenues": {"units": {"USD": [
-        {"start": "2019-01-01", "end": "2019-12-31", "val": 7, "filed": "2020-02-01"}]}}}}}
-    merged = merge_company_facts([doc(1), doc(2), other])
-    assert set(merged["facts"]["us-gaap"]) == {"NetIncomeLoss", "Revenues"}
-    entries = merged["facts"]["us-gaap"]["NetIncomeLoss"]["units"]["USD"]
-    assert [e["val"] for e in entries] == [2, 1]  # the primary (first document) comes last, so it wins ties
+
+def _ni(val, filed, start="2019-01-01", end="2019-12-31"):
+    return {"start": start, "end": end, "val": val, "filed": filed}
+
+
+def test_merge_keeps_predecessor_entries_only_from_before_the_successor_started_filing():
+    primary = _doc("NetIncomeLoss", [_ni(20, "2020-03-01", "2020-01-01", "2020-12-31")])
+    old = _doc("NetIncomeLoss", [_ni(10, "2020-02-01"), _ni(99, "2020-04-01", "2020-01-01", "2020-12-31")])
+    entries = merge_company_facts([primary, old])["facts"]["us-gaap"]["NetIncomeLoss"]["units"]["USD"]
+    assert sorted((e["val"], e["filed"]) for e in entries) == [(10, "2020-02-01"), (20, "2020-03-01")]
+
+
+def test_merge_combines_concepts_of_both_documents():
+    primary = _doc("Revenues", [_ni(7, "2020-03-01")])
+    old = _doc("NetIncomeLoss", [_ni(10, "2020-02-01")])
+    assert set(merge_company_facts([primary, old])["facts"]["us-gaap"]) == {"NetIncomeLoss", "Revenues"}
+
+
+def test_merge_with_an_empty_primary_keeps_every_predecessor_entry():
+    old = _doc("NetIncomeLoss", [_ni(10, "2020-02-01"), _ni(11, "2026-02-01", "2025-01-01", "2025-12-31")])
+    merged = merge_company_facts([{"facts": {}}, old])["facts"]["us-gaap"]["NetIncomeLoss"]["units"]["USD"]
+    assert [e["val"] for e in merged] == [10, 11]
 
 
 def test_merge_of_a_single_document_is_that_document():

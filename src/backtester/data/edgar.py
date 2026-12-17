@@ -67,23 +67,44 @@ def load_cik_overrides(path: Path) -> dict[str, list[int]]:
     return result
 
 
+def _first_filed(document: dict) -> str | None:
+    """Earliest `filed` date of any entry in a company-facts document, or None if it has none."""
+    dates = [
+        entry["filed"]
+        for concepts in document.get("facts", {}).values()
+        for node in concepts.values()
+        for entries in node.get("units", {}).values()
+        for entry in entries
+        if "filed" in entry
+    ]
+    return min(dates) if dates else None
+
+
 def merge_company_facts(documents: list[dict]) -> dict:
     """Combine the company facts of several CIKs of one company into one document.
 
-    Entries are concatenated per concept and unit; the first (primary) document's entries are
-    placed last, so on equal filing dates it wins. Point-in-time logic then picks the latest
-    filing before the decision date, whichever CIK filed it.
+    The first document is the primary (current) CIK. Each later document is a predecessor: only
+    its entries filed before the primary's first filing are kept, because an old CIK often keeps
+    filing as a subsidiary (tiny share counts, unrelated figures). If the primary has no entries,
+    every predecessor entry is kept. Concatenated entries of the primary come last, so it wins
+    ties on equal filing dates.
     """
     if len(documents) == 1:
         return documents[0]
+    cutoff = _first_filed(documents[0])
     merged: dict = {"facts": {}}
-    for document in reversed(documents):
+    for index in range(len(documents) - 1, -1, -1):
+        document = documents[index]
         for taxonomy, concepts in document.get("facts", {}).items():
             target = merged["facts"].setdefault(taxonomy, {})
             for concept, node in concepts.items():
                 units = target.setdefault(concept, {"units": {}})["units"]
                 for unit, entries in node.get("units", {}).items():
-                    units.setdefault(unit, []).extend(entries)
+                    kept = [
+                        e for e in entries
+                        if index == 0 or cutoff is None or e.get("filed", "") < cutoff
+                    ]
+                    units.setdefault(unit, []).extend(kept)
     return merged
 
 
