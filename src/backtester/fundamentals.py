@@ -4,18 +4,27 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
-NET_INCOME = ["NetIncomeLoss", "ProfitLoss"]
+NET_INCOME = ["NetIncomeLoss", "ProfitLoss", "NetIncomeLossAvailableToCommonStockholdersBasic"]
 REVENUE = ["RevenueFromContractWithCustomerExcludingAssessedTax", "Revenues", "SalesRevenueNet"]
 OPERATING_CASH_FLOW = [
     "NetCashProvidedByUsedInOperatingActivities",
     "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations",
 ]
-CAPEX = ["PaymentsToAcquirePropertyPlantAndEquipment", "PaymentsToAcquireProductiveAssets"]
+CAPEX = [
+    "PaymentsToAcquirePropertyPlantAndEquipment",
+    "PaymentsToAcquireProductiveAssets",
+    "PaymentsForCapitalImprovements",
+    "PaymentsToAcquireOtherPropertyPlantAndEquipment",
+    "PaymentsToAcquireOtherProductiveAssets",
+]
 DIVIDENDS_PAID = ["PaymentsOfDividendsCommonStock", "PaymentsOfDividends"]
 EQUITY = ["StockholdersEquity", "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"]
 
-_DEBT = ["LongTermDebtNoncurrent", "LongTermDebt", "LongTermDebtCurrent", "ShortTermBorrowings"]
-_SHARES = ["WeightedAverageNumberOfDilutedSharesOutstanding"]
+_DEBT_NONCURRENT = ["LongTermDebtNoncurrent", "LongTermDebtAndCapitalLeaseObligations"]
+_DEBT_CURRENT = ["LongTermDebtCurrent", "LongTermDebtAndCapitalLeaseObligationsCurrent"]
+_DEBT = _DEBT_NONCURRENT + _DEBT_CURRENT + ["LongTermDebt", "ShortTermBorrowings"]
+_SHARES_WEIGHTED = ["WeightedAverageNumberOfDilutedSharesOutstanding", "WeightedAverageNumberOfSharesOutstandingBasic"]
+_SHARES = _SHARES_WEIGHTED + ["CommonStockSharesOutstanding"]
 _USED = {
     "us-gaap": set(NET_INCOME + REVENUE + OPERATING_CASH_FLOW + CAPEX + DIVIDENDS_PAID + EQUITY + _DEBT + _SHARES),
     "dei": {"EntityCommonStockSharesOutstanding"},
@@ -140,32 +149,59 @@ def _latest_instant(values: dict[date, float], as_of: date) -> tuple[date, float
     return None if (as_of - end).days > _STALE_DAYS else (end, values[end])
 
 
+def _freshest(facts: dict, concepts: list[str], as_of: date) -> dict[date, float]:
+    """Instants of the concept whose latest date is the most recent (earlier list entries win ties)."""
+    best: dict[date, float] = {}
+    for concept in concepts:
+        values = _instants(facts, [concept], as_of)
+        if values and (not best or max(values) > max(best)):
+            best = values
+    return best
+
+
 def _debt(facts: dict, as_of: date) -> tuple[float | None, bool]:
-    """Total debt and whether it was assumed zero for lack of any debt concept."""
-    noncurrent = _instants(facts, ["LongTermDebtNoncurrent"], as_of)
-    primary = noncurrent or _instants(facts, ["LongTermDebt"], as_of)
-    current = _instants(facts, ["LongTermDebtCurrent"], as_of) if noncurrent else {}
+    """Total debt and whether it was assumed zero for lack of any debt concept.
+
+    Uses noncurrent + current debt + short-term borrowings, or the all-in `LongTermDebt` tag
+    plus short-term borrowings when that tag is fresher than any noncurrent one.
+    """
+    noncurrent = _freshest(facts, _DEBT_NONCURRENT, as_of)
+    total = _instants(facts, ["LongTermDebt"], as_of)
     short = _instants(facts, ["ShortTermBorrowings"], as_of)
-    parts = [primary, current, short]
-    ends = list(primary) or [d for part in parts for d in part]
-    if not ends:
-        return 0.0, True
+    if noncurrent and (not total or max(noncurrent) >= max(total)):
+        primary, current = noncurrent, _freshest(facts, _DEBT_CURRENT, as_of)
+    elif total:
+        primary, current = total, {}
+    else:
+        current = _freshest(facts, _DEBT_CURRENT, as_of)
+        primary = {}
+        if not current and not short:
+            return 0.0, True
+    ends = list(primary) or list(current) + list(short)
     ref = max(ends)
     if (as_of - ref).days > _STALE_DAYS:
         return None, False
-    return sum(part.get(ref, 0.0) for part in parts), False
+    return sum(part.get(ref, 0.0) for part in (primary, current, short)), False
 
 
 def _shares(facts: dict, as_of: date) -> tuple[float | None, date | None]:
+    """Share count: cover page if fresh, else the freshest of the balance-sheet and weighted-average counts."""
     cover = _latest_instant(_instants(facts, ["EntityCommonStockSharesOutstanding"], as_of, "dei"), as_of)
     if cover:
         return cover[1], cover[0]
-    weighted = _durations(facts, ["WeightedAverageNumberOfDilutedSharesOutstanding"], as_of)
+    options: list[tuple[date, float]] = []
+    balance = _latest_instant(_instants(facts, ["CommonStockSharesOutstanding"], as_of), as_of)
+    if balance:
+        options.append(balance)
+    weighted = _durations(facts, _SHARES_WEIGHTED, as_of)
     if weighted:
         period = max(weighted, key=lambda p: (p[1], _days(p)))
         if (as_of - period[1]).days <= _STALE_DAYS:
-            return weighted[period], period[1]
-    return None, None
+            options.append((period[1], weighted[period]))
+    if not options:
+        return None, None
+    end, value = max(options, key=lambda o: o[0])
+    return value, end
 
 
 def _growth(periods: dict[Period, float], as_of: date) -> float | None:

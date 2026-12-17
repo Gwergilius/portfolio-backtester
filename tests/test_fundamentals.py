@@ -147,3 +147,41 @@ def test_trim_facts_keeps_only_used_concepts_and_fields():
         {"start": "2019-01-01", "end": "2019-12-31", "val": 1, "filed": "2020-02-01"}]
     assert snapshot(trimmed, date(2020, 3, 1)).net_income_ttm == 1
     assert snapshot(trimmed, date(2020, 3, 1)).shares == 9
+
+
+def test_net_income_falls_back_to_income_available_to_common():
+    f = facts_with("NetIncomeLossAvailableToCommonStockholdersBasic", [fact("2020-01-01", "2020-12-31", 70, "2021-02-01")])
+    assert snapshot(f, date(2021, 3, 1)).net_income_ttm == 70
+
+
+def test_capex_falls_back_to_capital_improvements():
+    f = merge(
+        facts_with("NetCashProvidedByUsedInOperatingActivities", [fact("2020-01-01", "2020-12-31", 500, "2021-02-01")]),
+        facts_with("PaymentsForCapitalImprovements", [fact("2020-01-01", "2020-12-31", 90, "2021-02-01")]),
+    )
+    assert snapshot(f, date(2021, 3, 1)).fcf_ttm == 410
+
+
+def test_debt_prefers_the_fresher_tag_over_a_stale_noncurrent_one():
+    f = merge(
+        facts_with("LongTermDebtNoncurrent", [inst("2015-05-29", 1904, "2015-06-24")]),
+        facts_with("LongTermDebt", [inst("2020-12-31", 1874, "2021-02-01")]),
+    )
+    s = snapshot(f, date(2021, 3, 1))
+    assert s.debt == 1874 and not s.debt_assumed_zero
+
+
+def test_debt_with_capital_lease_obligations():
+    f = merge(
+        facts_with("LongTermDebtAndCapitalLeaseObligations", [inst("2020-12-31", 800, "2021-02-01")]),
+        facts_with("LongTermDebtAndCapitalLeaseObligationsCurrent", [inst("2020-12-31", 60, "2021-02-01")]),
+        facts_with("ShortTermBorrowings", [inst("2020-12-31", 40, "2021-02-01")]),
+    )
+    assert snapshot(f, date(2021, 3, 1)).debt == 900
+
+
+def test_shares_fall_back_to_balance_sheet_count_when_cover_page_is_stale():
+    cover = facts_with("EntityCommonStockSharesOutstanding", [inst("2009-11-13", 470, "2009-11-20")], "dei", "shares")
+    balance = facts_with("CommonStockSharesOutstanding", [inst("2020-12-31", 2000, "2021-02-01")], unit="shares")
+    s = snapshot(merge(cover, balance), date(2021, 3, 1))
+    assert (s.shares, s.shares_date) == (2000, date(2020, 12, 31))
