@@ -111,3 +111,21 @@ def test_empty_store_series_has_a_datetime_index_and_can_be_assessed(tmp_path):
 
 def test_assess_accepts_an_empty_series_with_a_plain_index():
     assert run(pd.Series(dtype=float)).score == 0
+
+
+def test_yfinance_loader_without_any_history_is_empty_data_not_a_crash(monkeypatch):
+    import yfinance
+
+    from backtester.cache import EmptyDataError
+    from backtester.data.dividends import yfinance_dividend_loader
+
+    class Ticker:
+        def __init__(self, symbol):
+            self.symbol = symbol
+
+        def history(self, **kwargs):
+            return pd.DataFrame()
+
+    monkeypatch.setattr(yfinance, "Ticker", Ticker)
+    with pytest.raises(EmptyDataError):
+        yfinance_dividend_loader("TWTR")

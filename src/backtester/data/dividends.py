@@ -5,7 +5,7 @@ from collections.abc import Callable
 
 import pandas as pd
 
-from backtester.cache import DataCache
+from backtester.cache import DataCache, EmptyDataError
 
 
 class DividendStore:
@@ -29,12 +29,12 @@ class DividendStore:
 
 
 def yfinance_dividend_loader(ticker: str) -> pd.Series:
-    """Dividends of a ticker from Yahoo (split-adjusted). An empty price history is an error, not 'no dividend'."""
+    """Dividends of a ticker from Yahoo (split-adjusted). No price history at all (e.g. a delisted ticker) raises `EmptyDataError`, never 'no dividend'."""
     import yfinance as yf
 
     history = yf.Ticker(ticker.replace(".", "-")).history(period="max", auto_adjust=False, actions=True)
     if history.empty:
-        raise RuntimeError(f"yfinance returned no history for {ticker}")
+        raise EmptyDataError(f"yfinance returned no history for {ticker}")
     series = history["Dividends"]
     series = series[series > 0]
     series.index = pd.DatetimeIndex(series.index).tz_localize(None).normalize()
