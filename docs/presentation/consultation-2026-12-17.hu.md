@@ -1,8 +1,9 @@
 # Portfolio backtester: konzultációs bemutató (2026-12-17)
 
-[English version][en] · Kb. 5–6 perc, 8 dia. Lent a dia szövege; a dőlt betűs részek a beszédjegyzetek.
+[English version][en] · [Diák (PDF)][pdf] · Kb. 5–6 perc, 8 dia. Lent a dia szövege; a dőlt betűs részek a beszédjegyzetek.
 
 [en]: consultation-2026-12-17.md
+[pdf]: consultation-2026-12-17.hu.pdf
 [repo]: https://github.com/Gwergilius/portfolio-backtester
 
 ## 1. Cím

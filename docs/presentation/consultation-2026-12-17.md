@@ -1,8 +1,9 @@
 # Portfolio backtester: consultation presentation (2026-12-17)
 
-[Magyar változat][hu] · About 5–6 minutes, 8 slides. The slide text is below; the notes in italics are the speaker notes.
+[Magyar változat][hu] · [Slides (PDF, Hungarian)][pdf] · About 5–6 minutes, 8 slides. The slide text is below; the notes in italics are the speaker notes.
 
 [hu]: consultation-2026-12-17.hu.md
+[pdf]: consultation-2026-12-17.hu.pdf
 [repo]: https://github.com/Gwergilius/portfolio-backtester
 
 ## 1. Title
