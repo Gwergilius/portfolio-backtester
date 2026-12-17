@@ -26,7 +26,7 @@ def test_split_factor_of_no_splits_is_one():
 def test_ticker_without_splits_is_not_an_error(tmp_path):
     store = PriceStore(DataCache(tmp_path), bar_loader=None, split_loader=lambda t: pd.Series(dtype=float))
     assert store.splits("KO").empty
-    assert store.splits("KO").empty
+    assert isinstance(store.splits("KO").index, pd.DatetimeIndex)
 
 
 def test_splits_round_trip_through_cache(tmp_path):

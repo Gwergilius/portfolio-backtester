@@ -37,7 +37,7 @@ class PriceStore:
 
         rows = self._cache.json(f"splits/{ticker}", load)["splits"]
         if not rows:
-            return pd.Series(dtype=float)
+            return pd.Series(dtype=float, index=pd.DatetimeIndex([]))
         return pd.Series([r for _, r in rows], index=pd.to_datetime([d for d, _ in rows]), dtype=float)
 
 
