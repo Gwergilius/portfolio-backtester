@@ -2,6 +2,7 @@
 [spec]: specification.md
 [plan-m1]: docs/superpowers/plans/2026-12-03-m1-data-and-universe.md
 [readme-hu]: README.hu.md
+[project-doc]: docs/project-document.md
 
 <!-- Image links -->
 
@@ -15,6 +16,7 @@ Compares monthly-investment strategies on a point-in-time universe of US stocks,
 
 ## Documents
 
+- [Project document (status, schedule)][project-doc]
 - [Project specification][spec]
 - [M1 implementation plan: data and universe][plan-m1]
 

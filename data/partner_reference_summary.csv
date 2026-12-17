@@ -1,0 +1,10 @@
+key,value,unit,note
+statement_date,2026-12-15,date,closing prices of this day
+contract_start,2025-11-06,date,regular savings plan
+year_start_total,13581.96,EUR,"total assets at the start of 2026; exact day not stated, assumed last trading day of 2025"
+securities_total,13430.88,EUR,sum of the holdings
+cash,8.20,EUR,settlement account balance
+total,13439.08,EUR,securities plus cash
+total_return,-0.010520,ratio,total / year_start_total - 1
+deposits_during_year,none,,confirmed by the owner of the project; the initial amount worked all year
+currency,EUR,,

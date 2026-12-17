@@ -9,6 +9,8 @@
 [akk]: https://www.akk.hu/
 [fred-tbill]: https://fred.stlouisfed.org/series/DTB3
 [spec-hu]: specification.hu.md
+[partner-holdings]: data/partner_reference_holdings.csv
+[partner-summary]: data/partner_reference_summary.csv
 
 <!-- Image links -->
 
@@ -20,12 +22,12 @@
 |---|---|
 | Type | Exam project (trading-robot development with Python), then personal use |
 | Date | 2026-12-03 |
-| Status | Approved (2026-12-03); broker changed from XTB to IBKR (2026-12-03) |
+| Status | Approved (2026-12-03); broker changed from XTB to IBKR (2026-12-03); refined 2026-12-17: portfolio frame, yearly recalibration, trailing stop |
 | Working title | Portfolio backtester |
 
 ## 1. Goal
 
-**Core question:** if I invest a fixed amount every month (base case HUF 100,000) in US stocks, on a TBSZ account at Interactive Brokers (IBKR), which rule set beats government bills and an index ETF after costs and taxes?
+**Core question:** if I invest in US stocks with HUF 1,000,000 up front and HUF 100,000 a month, on a TBSZ account at Interactive Brokers (IBKR), does a yearly recalibrated, weighted portfolio protected by a 10% trailing stop beat, after costs and taxes, the one-year Hungarian treasury bill (DKJ), an index ETF and the partner's reference portfolio?
 
 TBSZ is the Hungarian long-term investment account: gains are tax-free after five years.
 
@@ -74,24 +76,32 @@ Every fee and tax rate is a configuration parameter, never hard-coded.
 
 ## 3. Investment model
 
-- **Deposit:** on the first trading day of each month, base case HUF 100,000.
+- **Initial deposit:** HUF 1,000,000 on the first trading day of the run.
+- **Monthly deposit:** on the first trading day of each month, base case HUF 100,000.
 - **Fractional shares:** orders are for an amount, not a share count. A whole-share run is kept for comparison.
 - **Fees:** each month I pay the larger of the commissions and the TBSZ monthly fee; the conversion fee comes on top. At HUF 100,000 a month, HUF 2,000 is 2% of the deposit.
-- **Few orders:** at most 3 buys per decision.
+- **Few orders:** at most 3 buys per decision from the monthly deposit. The initial purchase, the yearly recalibration and stop sales are exempt.
 - **Execution:** the signal is computed from the closing price of the decision day, the fill happens at the **next day's opening price**, with slippage.
 - **Cash:** earns no interest (conservative assumption).
 - **Currency:** the money is available in forint and is converted to the currency of what is bought (USD or EUR), at a cost. Hungarian government paper has no conversion cost. Computed in EUR; the report also shows the final value in HUF.
 - **Exchange rates:** [ECB reference rates][ecb-fx] (EUR/USD, EUR/HUF).
 
+### Portfolio rules
+
+1. **Yearly recalibration.** On the first trading day of each year (and at the start) the **composition** (4.2) and the **weights** (5.2) are recomputed, using only data known by then. This is the target portfolio for one year.
+2. **10% trailing stop.** If a position's close falls 10% below the highest close since purchase, the whole position is sold at the next opening price. The proceeds stay in cash until the next monthly deposit day. There the stock may be bought back to its target weight if it is still in the target portfolio; the peak then starts anew. Prices are split-adjusted closes without dividends.
+3. **Keeping the weights.** The monthly deposit first buys the underweight stocks (at most 3, by largest shortfall against target). A sale happens only when a stock's weight exceeds its target by more than **25% of the target** (for example a 4% target above 5%). A relative band is used because with 20–30 stocks a fixed 5-percentage-point band would never trigger. At the yearly recalibration the portfolio is fully aligned to the new target weights (including selling stocks that dropped out).
+4. **A no-stop variant (P0)** is run alongside for comparison.
+
 ### Risk limits (defaults, configurable)
 
 | Limit | Value |
 |---|---|
-| Maximum weight of one stock | 15% |
+| Maximum weight of one stock | 15% (also a bound of the weighting method) |
 | Maximum weight of one sector | 30% |
-| Stop-loss | none by default, experiment parameter |
+| Stop loss | 10% trailing; experiment: none, 5%, 15%, 20% |
 
-A limit blocks buys. There is no forced sale merely because a position has grown. Weight limits do not apply in the first 12 months, because a small portfolio cannot satisfy them.
+A limit blocks buys. The weight limit applies to the initial portfolio too, because HUF 1 M across 20–30 stocks means positions of HUF 33–50 thousand.
 
 ## 4. Universe
 
@@ -99,9 +109,9 @@ A limit blocks buys. There is no forced sale merely because a position has grown
 
 S&P 500 membership **as it was at that point in time**. Later leavers are included in past months, later joiners are not. The historical membership comes from a public source and must be spot-checked.
 
-### 4.2 Monthly selection
+### 4.2 Yearly selection
 
-On the first trading day of each month, using only data published by then. A figure from a financial report is usable **from the day after its filing date**.
+On the first trading day of each year (at the yearly recalibration), using only data published by then. A figure from a financial report is usable **from the day after its filing date**.
 
 **1. Exclusion filters**
 
@@ -138,19 +148,45 @@ The best 30 stocks, at most 6 per sector. To limit churn, a company already in t
 
 ### 4.3 Stocks that drop out
 
-A held stock that leaves the universe is **not sold automatically**; we only stop buying it. The strategy's rule decides the sale. On acquisition or delisting the position is closed at the last known price.
+A held stock that does not make the new list at the yearly recalibration is **sold** at the next opening price (its target weight is 0). If a stock leaves during the year (acquisition, delisting), the position is closed at the last known price.
 
-## 5. Strategies
+## 5. Portfolio and strategy
 
-Every strategy gets the same universe, deposits, cost model and limits.
+### 5.1 Core strategy (P1)
+
+**Buy and hold with a 10% trailing stop and weight maintenance.** Composition and weights are recomputed yearly (4.2, 5.2), buys come from the monthly deposit, and the stop and rebalancing work as in chapter 3. Comparison variants:
+
+| # | Variant | Difference |
+|---|---|---|
+| P1 | core strategy | 10% trailing stop |
+| P0 | no stop | no stop, the rest identical |
+| P1-A | initial amount only | HUF 1 M, no monthly deposit; same conditions as the partner statement (R1) |
+
+### 5.2 Weighting method (lecture 12)
+
+Computed at every recalibration from the daily returns of the last 3 years, using only data known on the decision day. Candidates:
+
+| Method | Estimated input | Note |
+|---|---|---|
+| 1/N | – | the **yardstick**: anything more complex must beat it |
+| Inverse volatility | σ | simple, stable |
+| HRP | Σ | uses no return estimate |
+| Minimum variance | Σ | can be concentrated |
+| Max Sharpe | μ, Σ | with a 15% weight cap; the risk-free rate is the current 3-month USD bill yield and must be below every estimated return |
+| Michaud | μ, Σ + resampling | a more stable max Sharpe |
+
+**Selection rule:** the last year of the 3-year training window is an inner test (2 years training, 1 year test). A more complex method is used only if its Sharpe ratio on this inner test beats that of 1/N; otherwise 1/N. The choice repeats every year and is never made on the test period. Black–Litterman and Kelly are not part of the base package (they need views and leverage respectively).
+
+### 5.3 Extensions (S2–S7)
+
+The original strategies are optional extensions after the core is done. Their frame (yearly list, weights, stop) applies to them too; their decision rule changes the order of buys and sells. P1 replaces the old S1.
 
 | # | Strategy | Buy | Sell |
 |---|---|---|---|
-| S1 | Buy and hold | best-scoring stock that is still underweight | never (only on delisting) |
 | S2 | SMA crossover (50/200) | where the short average is above the long one, by score | when the short average drops below the long one |
 | S3 | Momentum (12–1 months) | strongest 12-month return excluding the last month | when it falls into the lower half of the ranking |
 | S4 | Dividend focus | highest dividend strength | on a dividend cut |
-| S5 | Monte Carlo risk filter | S1, excluding stocks with the worst expected loss (CVaR) | never |
+| S5 | Monte Carlo risk filter | P1, excluding stocks with the worst expected loss (CVaR) | never |
 | S6 | Machine learning | highest modelled chance of beating the universe median | when the chance stays below 50% |
 | S7 | Genetic optimisation | S2 and score weights with optimised parameters | per the optimised rule |
 
@@ -171,17 +207,24 @@ Every strategy gets the same universe, deposits, cost model and limits.
 
 ## 6. Benchmarks
 
-Each receives the same deposit schedule.
+Each receives the same deposit schedule (HUF 1 M initial, HUF 100,000 monthly), except R1.
 
 | # | Benchmark | Modelling |
 |---|---|---|
-| B1 | Hungarian discount treasury bill, DKJ (HUF) | bought directly with forint, no conversion fee; 3-month DKJ yield ([ÁKK][akk]), rolled over, final value back to EUR |
+| B1 | One-year Hungarian discount treasury bill (DKJ, HUF) | bought directly with forint, no conversion fee; every deposit buys a 12-month DKJ at that day's ÁKK reference yield, rolled for another 12 months at the then yield at maturity; final value back to EUR |
 | B2 | Short-term EUR or USD government bill | 3-month yield ([FRED][fred-tbill] for USD) |
 | B3 | S&P 500 index ETF, bought monthly | total-return series with the ETF expense ratio and fund-level dividend tax |
+| R1 | The partner's reference portfolio | the actual result in the partner's statement (below) |
 
-B3 uses fractional shares and the same cost model as the strategies.
+B3 uses fractional shares and the same cost model as the strategies. B1 carries forint exchange-rate risk, so B2 next to it shows how much of a difference is currency effect. **B3 is the real bar:** beating government bills is not enough.
 
-B1 carries forint exchange-rate risk, so B2 next to it shows how much of a difference is currency effect. **B3 is the real bar:** beating government bills is not enough.
+### R1: partner reference portfolio
+
+- **Source:** the partner's bank securities statement (closing prices of 2026-12-15), transcribed without personal data into CSV: [holdings][partner-holdings] and [summary][partner-summary]. 20 positions with near-equal weights (2.4–8.5%), heavily US and technology.
+- **Result:** total value at the start of the year EUR 13,581.96, on the statement date EUR 13,439.08, **-1.05%**, in EUR. There were no deposits during the year; the initial amount "worked" all year.
+- **Comparison:** the P1-A run (HUF 1 M initial, no deposits) over the same period, measured in EUR. The return of P1 with monthly deposits is compared by time-weighted return (TWR), which is independent of deposits.
+- **Limits:** the statement gives only two points in time, so only total return is comparable, not volatility or drawdown. The partner's costs, taxes and dividends are unknown; the "start of year" day cannot be identified exactly from the statement (assumed: last trading day of 2025), while our run starts on the first trading day of 2026. As an approximation, replaying the statement's 20 stocks at their closing weights as a fixed portfolio (R1 approximation) gives risk metrics; the report must label this.
+- **Private data:** the original statement holds a private person's details, so the PDF does not go into the repository. The two CSV files hold only securities, quantities, prices and totals (no name, address or account number); the ticker column is hand-entered, marked `ticker_verified = no`, and must be checked before use. `tests/test_partner_reference.py` checks the data for internal consistency.
 
 ## 7. Backtest method
 
@@ -190,10 +233,10 @@ B1 carries forint exchange-rate risk, so B2 next to it shows how much of a diffe
 | Segment | Period | Purpose |
 |---|---|---|
 | Warm-up | 2016 | build indicators |
-| Walk-forward | 2017–2025 | 3 years training, 1 year test, rolled yearly (test years: 2020–2025) |
-| Held-out test | 2026 | run once, at the very end |
+| Walk-forward | 2017–2025 | recalibration every January from the previous 3 years; test years 2020–2025, in one continuous run with HUF 1 M initial and monthly deposits |
+| Held-out test | 2026-01-02 – 2026-12-15 | run once, at the very end; the same period as the partner statement (R1) |
 
-Strategies are compared on the **test years** and the held-out test; the non-learning strategies (S1–S5) on the same years.
+Strategies are compared on the **test years** and the held-out test. The held-out test is one year in one market regime, so the report shows it only as an example next to the test years; on its own it proves nothing.
 
 ### 7.2 Bias controls
 
@@ -218,12 +261,15 @@ Every strategy and benchmark is computed **with the same function**.
 
 | Dimension | Values | Base case |
 |---|---|---|
-| Decision frequency | weekly, monthly, quarterly | monthly |
-| Monthly deposit | HUF 50, 100, 200, 400 thousand | 100 thousand |
+| Weighting method | 1/N, inverse vol, HRP, min. variance, max Sharpe, Michaud | per the 5.2 rule |
+| Trailing stop | none, 5%, 10%, 15%, 20% | 10% |
+| Recalibration period | 6 months, 1 year, 2 years | 1 year |
+| Rebalancing band | none, 10%, 25%, 50% (relative) | 25% |
+| Monthly deposit | 0, 50, 100, 200, 400 thousand HUF | 100 thousand |
 | Share count | fractional, whole | fractional |
 | Dividend tax | 30%, 15% | 30% |
 
-Deposits are always monthly; decision frequency changes only the pace of buying and selling. The universe is always rebuilt monthly. Instead of the full cross-product, one dimension at a time varies from the base case.
+Instead of the full cross-product, one dimension at a time varies from the base case. "Monthly deposit 0" is P1-A.
 
 ## 8. Live use
 
@@ -260,6 +306,7 @@ data sources ──> local cache ──> universe ──> strategy ──> portf
 |---|---|
 | `data` | download, cache, uniform format |
 | `universe` | point-in-time membership, filtering, scoring |
+| `weights` | weighting methods, selection rule, yearly recalibration |
 | `strategies` | common interface: data of the day + portfolio → orders |
 | `simulator` | deposits, fills, fees, conversion, dividends, splits |
 | `metrics` | metrics and loss functions |
@@ -305,13 +352,13 @@ Score normalisation (for example percentile rank), source of sector classificati
 
 | # | Content | Done when |
 |---|---|---|
-| M1 | Data and universe | the universe of any past month can be produced, with reasons |
-| M2 | Simulator, S1, benchmarks, metrics | the hand-computed example matches; S1 and B1–B3 are comparable |
-| M3 | S2–S4, experiments, report | comparison tables and charts |
-| M4 | S5, S6, S7 | walk-forward results |
-| M5 | Live mode | monthly signal and paper orders work |
+| M1 | Data and yearly universe | the list of any past 1 January can be produced, with reasons |
+| M2 | Simulator (initial deposit, stop, weight maintenance), P1/P0/P1-A, benchmarks (B1–B3, R1), metrics | the hand-computed example matches; stop and rebalancing are tested; P1 and the benchmarks are comparable |
+| M3 | Weighting methods (5.2), experiments, report | comparison tables and charts, with the 2026 held-out test |
+| M4 | Optional extensions (S2–S7) | walk-forward results |
+| M5 | Live mode | yearly list, monthly signal and paper orders work |
 
-**Enough for the exam:** M1–M3 and at least one strategy from M4. The rest may follow later.
+**Enough for the exam:** M1–M3. The rest can follow afterwards.
 
 ### Deliverables
 
@@ -329,6 +376,9 @@ Score normalisation (for example percentile rank), source of sector classificati
 | The TBSZ monthly fee is 2% of a small deposit | part of the cost model; before going live compare with a fee-free alternative without fractional shares |
 | Fractional shares turn out not to be available on TBSZ | confirm before going live; the whole-share run shows the effect |
 | ML and genetic parts consume much time | M3 alone is submittable |
+| The test period is a single year (2026), one market regime | shown next to the 2020–2025 test years with sensitivity studies; the report states that one year is not proof |
+| A 10% stop is tight; frequent exits and re-entries (whipsaw) raise costs | P0 (no stop) and the stop sensitivity experiment; costs are a separate line in the report |
+| R1 is uncertain (costs, tax, dividends, start day) | only total return is compared; the report states the limits |
 
 ## 13. Later ideas (not committed)
 
