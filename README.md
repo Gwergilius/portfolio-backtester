@@ -88,6 +88,8 @@ Coverage re-measured after the overrides and an Alpaca dividend fallback (2026-1
   - Other sectors (4,253 member-months, 7.1%): an outdated debt tag (1,302, e.g. `VRTX`, `ANET`; unsafe to read as zero debt because `F` looks the same), custom or missing capex tags (979, e.g. `NEE`, `DTE`), share counts only by class (238, `V`, `STZ`), and companies whose current CIK is a new holding company without history (about 450, e.g. `XOM`; fixable with more CIK overrides) or that are genuinely new (`GEV`, `SOLV`).
 
 
+Coverage after switching `Financials` and `Real Estate` to net income instead of free cash flow (spec 4.2; 2026-12-17, same 60,008 member-months): `missing_data` 8.5% (was 13.8%), any of the four codes **8.8%** (was 14.1%; 22.5% at the first measurement). By year: 10.1% (2017), 9.1%, 8.8%, 7.8%, 7.7%, 8.1%, 8.4%, 8.8%, 9.8%, 9.7% (2026). Candidates passing the hard filters: at least 91 per month (median 134); selected below 25: none. Remaining `missing_data` (5,119): other sectors 4,253 (stale debt tag 1,302, custom or missing capex tags 979, class-only share counts 238, new holding-company CIKs about 450, genuinely new companies), `Real Estate` 504, `Financials` 362. **Still above the 5% limit**; note that 91% of `Real Estate` and 67% of `Financials` member-months fail the ROE > 15% filter anyway.
+
 ## Disclaimer
 
 A learning project. Not investment or tax advice.

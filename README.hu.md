@@ -88,6 +88,8 @@ A lefedettség újramérve a felülírások és egy Alpaca-osztaléktartalék ut
   - Más szektorok (4 253 tag-hónap, 7,1%): elavult adósság-tag (1 302, pl. `VRTX`, `ANET`; nulla adósságnak olvasni nem biztonságos, mert az `F` ugyanígy néz ki), egyedi vagy hiányzó capex-tag (979, pl. `NEE`, `DTE`), csak osztályonkénti részvényszám (238, `V`, `STZ`), valamint olyan cégek, amelyek mai CIK-je új holdingtársaság előzmény nélkül (kb. 450, pl. `XOM`; több CIK-felülírással javítható), illetve valóban új cégek (`GEV`, `SOLV`).
 
 
+Lefedettség azután, hogy a `Financials` és `Real Estate` szektor szabad cash flow helyett nettó eredményt használ (spec 4.2; 2026-12-17, ugyanaz a 60 008 tag-hónap): `missing_data` 8,5% (volt 13,8%), a négy kód bármelyike **8,8%** (volt 14,1%; az első méréskor 22,5%). Évenként: 10,1% (2017), 9,1%, 8,8%, 7,8%, 7,7%, 8,1%, 8,4%, 8,8%, 9,8%, 9,7% (2026). A kemény szűrőkön átmenő jelöltek száma havonta legalább 91 (medián 134); 25 alatti kiválasztott: nincs. A maradék `missing_data` (5 119): más szektorok 4 253 (elavult adósság-tag 1 302, egyedi vagy hiányzó capex-tag 979, csak osztályonkénti részvényszám 238, új holdingtársaság CIK-je kb. 450, valóban új cégek), `Real Estate` 504, `Financials` 362. **Az 5%-os határ fölött maradtunk**; megjegyzés: a `Real Estate` tag-hónapjainak 91%-a és a `Financials` 67%-a a ROE > 15% szűrőn amúgy is elbukik.
+
 ## Felelősségkizárás
 
 Tanulási projekt. Nem befektetési vagy adótanácsadás.
