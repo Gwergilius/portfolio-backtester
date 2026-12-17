@@ -90,6 +90,8 @@ Coverage re-measured after the overrides and an Alpaca dividend fallback (2026-1
 
 Coverage after switching `Financials` and `Real Estate` to net income instead of free cash flow (spec 4.2; 2026-12-17, same 60,008 member-months): `missing_data` 8.5% (was 13.8%), any of the four codes **8.8%** (was 14.1%; 22.5% at the first measurement). By year: 10.1% (2017), 9.1%, 8.8%, 7.8%, 7.7%, 8.1%, 8.4%, 8.8%, 9.8%, 9.7% (2026). Candidates passing the hard filters: at least 91 per month (median 134); selected below 25: none. Remaining `missing_data` (5,119): other sectors 4,253 (stale debt tag 1,302, custom or missing capex tags 979, class-only share counts 238, new holding-company CIKs about 450, genuinely new companies), `Real Estate` 504, `Financials` 362. **Still above the 5% limit**; note that 91% of `Real Estate` and 67% of `Financials` member-months fail the ROE > 15% filter anyway.
 
+Predecessor symbols (`config/price_predecessors.csv`: APTV←DLPH, WYND←WYN, ANDV←TSO, AABA←YHOO, BHGE←BHI) fill the price history before a ticker rename; `no_price` fell from 0.17% to 0.09%, the total stays **7.8%**. Decision (2026-12-17): the 7.8% is accepted as the M1 coverage and no estimated debt tags are introduced, so the input data stay free of estimates. Not covered: IR and STI (ticker reuse by a different company), genuinely new spin-offs (CTVA, VLTO, SOLV, Q, FDXF, SATS).
+
 After the CIK overrides for reorganized holding companies (multi-CIK merge keeps predecessor filings only from before the successor's first filing; 2026-12-17): `missing_data` 7.6%, any of the four codes **7.8%** (was 8.8%). Still above the 5% limit; the remaining gap is mostly stale debt tags and missing capex tags.
 
 ## Disclaimer
