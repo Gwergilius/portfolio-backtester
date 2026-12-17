@@ -45,6 +45,31 @@ Alpaca price and split check (paper account, SIP feed, raw bars), 2026-12-17:
 - Splits: `AAPL` 4.0 on 2020-08-31; `NVDA` 4.0 on 2021-07-20 and 10.0 on 2024-06-10.
 - Removed tickers `TWTR`, `ATVI` and `SIVB` return bars that end at their last trading day (2022-10-27, 2023-10-13, 2023-03-09), so a missing recent price is detectable.
 
+Hand check of the universe build, month 2019-01 (decision day 2019-01-02), 2026-12-17:
+
+| Company | TTM net income | Equity | Last close | Compared with |
+|---|---|---|---|---|
+| `AMAT` (rank 1) | USD 3,313 M | USD 6,839 M | 32.74 | FY2018 10-K, filed 2018-12-13 (income statement and balance sheet); Yahoo close of 2018-12-31 |
+| `ROST` (rank 3) | USD 1,596.5 M = FY2017 1,362.8 + 9 months 1,145.8 - prior 9 months 912.0 | USD 3,187.2 M | 83.20 | 10-K for FY2017 and 10-Q filed 2018-12-12; Yahoo close of 2018-12-31 |
+
+All figures agree with the filings and the second price source.
+
+Run `python -m backtester.cli build-universe --from 2017-01 --to 2026-11 --out output/full` (119 months, 60,008 member-months), 2026-12-17. No CIK overrides are added yet (see below).
+
+| Rejection code | Member-months | Share |
+|---|---|---|
+| `no_cik` | 6,214 | 10.4% |
+| `no_price` | 61 | 0.1% |
+| `stale_price` | 0 | 0.0% |
+| `missing_data` | 7,232 | 12.1% |
+| any of the four | 13,507 | **22.5%** |
+
+- Share by year: `no_cik` falls from 19.6% (2017) to 1.7% (2026); `missing_data` rises from 11.1% to 15.5%.
+- Months below 25 selected companies: 0. At least 82 candidates pass the hard filters in every month, the universe is always 30.
+- **The 5% limit is exceeded, so M2 waits for a decision.** Two causes:
+  1. `no_cik` (132 distinct tickers, for example `AES`, `AVB`, `EA`, `EQR`, `BK`, `HOLX`, `MMC`, `K`): the SEC ticker file lists current tickers only. SEC's company search refuses automated requests, so there is no automatic source for the CIK of a delisted, renamed or taken-private company. An override applies to all months, so it fits only renamed tickers whose successor still files.
+  2. `missing_data`: 35% of it is `Financials` and 16% `Real Estate`, whose cash flow statements have no capital expenditure tag, so free cash flow cannot be computed and the hard filter (FCF > 0) cannot be applied. The rest is mostly an outdated or absent debt tag.
+
 ## Disclaimer
 
 A learning project. Not investment or tax advice.
