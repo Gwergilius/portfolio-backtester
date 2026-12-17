@@ -220,3 +220,47 @@ def test_candidates_record_where_the_dividends_came_from():
     assert c.loc["NOCIK", "dividend_source"] == ""
     plain = build_month(AS_OF, set(), providers(), S).candidates
     assert (plain["dividend_source"] == "").all()
+
+
+def _real_estate_providers(captured=None):
+    facts = good_facts()
+    for gone in ("NetCashProvidedByUsedInOperatingActivities", "PaymentsToAcquirePropertyPlantAndEquipment"):
+        facts["facts"]["us-gaap"].pop(gone)
+
+    class ReitEdgar(FakeEdgar):
+        def company_facts(self, cik):
+            return facts
+
+        def sic(self, cik):
+            return 6798
+
+    class OneMember(FakeMembership):
+        def members(self, as_of):
+            return ["REIT"]
+
+    class ReitEdgar2(ReitEdgar):
+        def ticker_map(self):
+            return {"REIT": 7}
+
+    return Providers(OneMember(), FakePrices(), FakeDividends(), ReitEdgar2(), {})
+
+
+def test_real_estate_without_fcf_data_is_a_valid_candidate():
+    c = build_month(AS_OF, set(), _real_estate_providers(), S).candidates
+    assert c.loc["REIT", "reasons"] == ""
+    assert c.loc["REIT", "sector"] == "Real Estate"
+
+
+def test_exempt_sectors_use_net_income_for_the_payout_rule(monkeypatch):
+    import backtester.universe as universe
+
+    seen = {}
+    real = universe.assess
+
+    def spy(dividends, closes, earnings_by_year, paid_by_year, index_yield, as_of):
+        seen["earnings"] = earnings_by_year
+        return real(dividends, closes, earnings_by_year, paid_by_year, index_yield, as_of)
+
+    monkeypatch.setattr(universe, "assess", spy)
+    build_month(AS_OF, set(), _real_estate_providers(), S)
+    assert seen["earnings"] == {2019: 150.0}

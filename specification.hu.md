@@ -115,7 +115,7 @@ Minden év első kereskedési napján (az éves újrakalibráláskor), csak az a
 **1. Kizáró szűrők**
 
 - legalább 252 napnyi árfolyamadat,
-- pozitív 12 havi (TTM) EPS és szabad cash flow,
+- pozitív 12 havi (TTM) EPS és szabad cash flow (a pénzügyi és ingatlan szektorra csak a nettó eredmény: cash flow kimutatásukban nincs használható beruházási kiadás adat),
 - ROE > 15%,
 - adósság/saját tőke < 100% (a pénzügyi szektorra nem alkalmazzuk, mert ott nem értelmezhető).
 
@@ -123,8 +123,8 @@ Minden év első kereskedési napján (az éves újrakalibráláskor), csak az a
 
 | Összetevő | Súly | Tartalom |
 |---|---|---|
-| Minőség | 35% | ROE, FCF-marzs, eladósodottság |
-| Értékeltség | 30% | trailing P/E, trailing PEG, FCF-hozam |
+| Minőség | 35% | ROE, FCF-marzs, eladósodottság (pénzügyi és ingatlan szektor: FCF-marzs nélkül) |
+| Értékeltség | 30% | trailing P/E, trailing PEG, FCF-hozam (pénzügyi és ingatlan szektor: FCF-hozam nélkül) |
 | Osztalékerő | 35% | a 10. alkalom hét szűrője, lásd alább |
 
 **3. Osztalékerő**
@@ -134,7 +134,7 @@ Minden év első kereskedési napján (az éves újrakalibráláskor), csak az a
 3. A növekedési ütem (DGR) trendje nem romlik.
 4. A hozam az S&P 500 hozamának 1,5–5-szöröse.
 5. Hozam + várható növekedés (a 3 és 5 éves DGR kisebbike) legalább 9%.
-6. Payout az FCF-re 75% alatt és nem emelkedő.
+6. Payout az FCF-re 75% alatt és nem emelkedő (pénzügyi és ingatlan szektor: payout a nettó eredményre).
 7. A hozam a saját 5 éves átlaga felett van.
 
 Itt a szűrők pontot adnak, nem kizáró feltételek, így osztalékot nem fizető jó cég is bekerülhet. Az egyszeri, különleges osztalékokat ki kell szűrni.

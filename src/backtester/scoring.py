@@ -11,6 +11,17 @@ from backtester.fundamentals import Fundamentals
 from backtester.settings import Settings
 
 
+FCF_EXEMPT_SECTORS = frozenset({"Financials", "Real Estate"})
+
+
+def uses_fcf(sector: str) -> bool:
+    """False for sectors whose cash flow statements carry no usable capex (banks, insurers, REITs).
+
+    For them net income replaces free cash flow in the hard filter, the scores and the payout rule.
+    """
+    return sector not in FCF_EXEMPT_SECTORS
+
+
 @dataclass(frozen=True)
 class Metrics:
     """Ratios of one candidate on one decision date; `None` where they cannot be computed.
@@ -86,13 +97,13 @@ def rejection_reasons(m: Metrics, settings: Settings) -> list[str]:
         reasons.append("short_history")
     if m.net_income is not None and m.net_income <= 0:
         reasons.append("no_earnings")
-    if m.fcf is not None and m.fcf <= 0:
+    if uses_fcf(m.sector) and m.fcf is not None and m.fcf <= 0:
         reasons.append("no_fcf")
     if m.equity is not None and m.net_income is not None and (m.roe is None or m.roe <= settings.min_roe):
         reasons.append("low_roe")
     if not financial and m.debt_to_equity is not None and m.debt_to_equity >= settings.max_debt_to_equity:
         reasons.append("high_debt")
-    needed = [m.net_income, m.fcf, m.equity, m.market_cap]
+    needed = [m.net_income, m.equity, m.market_cap] + ([m.fcf] if uses_fcf(m.sector) else [])
     if any(v is None for v in needed) or (not financial and m.equity is not None and m.equity > 0 and m.debt_to_equity is None):
         reasons.append("missing_data")
     return reasons
@@ -121,15 +132,19 @@ def score(candidates: list[Metrics], settings: Settings) -> pd.DataFrame:
         part = _percentile({m.ticker: getattr(m, attr) for m in pool}, higher)
         return {t: part.get(t, 0.0) for t in tickers}
 
-    roe, margin = rank("roe", True), rank("fcf_margin", True)
+    cash = [m for m in candidates if uses_fcf(m.sector)]
+    roe = rank("roe", True)
+    margin, fcf_yield = rank("fcf_margin", True, cash), rank("fcf_yield", True, cash)
     debt = rank("debt_to_equity", False, [m for m in candidates if m.sector != "Financials"])
-    pe, peg, fcf_yield = rank("pe", False), rank("peg", False), rank("fcf_yield", True)
+    pe, peg = rank("pe", False), rank("peg", False)
 
     rows = []
     for m in candidates:
-        parts = [roe[m.ticker], margin[m.ticker]] + ([] if m.sector == "Financials" else [debt[m.ticker]])
+        parts = [roe[m.ticker]] + ([margin[m.ticker]] if uses_fcf(m.sector) else [])
+        parts += [] if m.sector == "Financials" else [debt[m.ticker]]
         quality = sum(parts) / len(parts)
-        valuation = (pe[m.ticker] + peg[m.ticker] + fcf_yield[m.ticker]) / 3
+        cheap = [pe[m.ticker], peg[m.ticker]] + ([fcf_yield[m.ticker]] if uses_fcf(m.sector) else [])
+        valuation = sum(cheap) / len(cheap)
         total = (
             settings.weight_quality * quality
             + settings.weight_valuation * valuation

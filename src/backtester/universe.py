@@ -11,7 +11,7 @@ from backtester.data.edgar import merge_company_facts, resolve_ciks, sector_from
 from backtester.data.prices import split_factor
 from backtester.dividend_strength import assess, regular_dividends
 from backtester.fundamentals import snapshot
-from backtester.scoring import Metrics, compute_metrics, rejection_reasons, score
+from backtester.scoring import Metrics, compute_metrics, rejection_reasons, score, uses_fcf
 from backtester.settings import Settings
 
 _STALE_DAYS = 7
@@ -139,7 +139,8 @@ def _evaluate(ticker: str, as_of: date, providers: Providers, settings: Settings
         raise
     splits = providers.prices.splits(ticker)
     f = snapshot(facts, as_of)
-    strength = assess(dividends, _today_basis(bars["close"], splits), f.fcf_by_year, f.dividends_paid_by_year,
+    earnings = f.fcf_by_year if uses_fcf(sector) else f.net_income_by_year
+    strength = assess(dividends, _today_basis(bars["close"], splits), earnings, f.dividends_paid_by_year,
                       index_yield, as_of)
     metrics = compute_metrics(ticker, sector, f, float(bars["close"].iloc[-1]), splits, strength.score, len(bars), as_of)
     source = getattr(providers.dividends, "source", None)

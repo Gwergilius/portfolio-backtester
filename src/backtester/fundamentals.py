@@ -51,6 +51,7 @@ class Fundamentals:
     earnings_growth: float | None
     fcf_by_year: dict[int, float] = field(default_factory=dict)
     dividends_paid_by_year: dict[int, float] = field(default_factory=dict)
+    net_income_by_year: dict[int, float] = field(default_factory=dict)
 
 
 def trim_facts(facts: dict) -> dict:
@@ -254,4 +255,5 @@ def snapshot(facts: dict, as_of: date) -> Fundamentals:
         earnings_growth=_growth(net_income, as_of),
         fcf_by_year=fcf_years,
         dividends_paid_by_year=_by_year(dividends),
+        net_income_by_year=_by_year(net_income),
     )

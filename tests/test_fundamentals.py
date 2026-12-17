@@ -193,3 +193,12 @@ def test_a_zero_cover_page_share_count_is_ignored():
     s = snapshot(merge(cover, balance), date(2021, 3, 1))
     assert (s.shares, s.shares_date) == (500, date(2020, 11, 30))
     assert snapshot(cover, date(2021, 3, 1)).shares is None
+
+
+def test_net_income_by_year_lists_full_years_only():
+    f = facts_with("NetIncomeLoss", [
+        fact("2019-01-01", "2019-12-31", 100, "2020-02-01"),
+        fact("2020-01-01", "2020-12-31", 120, "2021-02-01"),
+        fact("2021-01-01", "2021-06-30", 70, "2021-08-01"),
+    ])
+    assert snapshot(f, date(2021, 9, 1)).net_income_by_year == {2019: 100, 2020: 120}

@@ -69,12 +69,16 @@ def _cagr(annual: list[float], years: int) -> float | None:
 def assess(
     dividends: pd.Series,
     adjusted_close: pd.Series,
-    fcf_by_year: dict[int, float],
+    earnings_by_year: dict[int, float],
     paid_by_year: dict[int, float],
     index_yield: float,
     as_of: date,
 ) -> DividendStrength:
-    """Evaluate the seven rules; an uncomputable rule counts as failed."""
+    """Evaluate the seven rules; an uncomputable rule counts as failed.
+
+    `earnings_by_year` is the base of the payout rule: free cash flow, or net income for sectors
+    without a usable capex figure (banks, insurers, REITs).
+    """
     if dividends.empty:
         return DividendStrength((False,) * 7, 0.0)
     cutoff = pd.Timestamp(as_of)
@@ -99,10 +103,10 @@ def assess(
     dgr3, dgr5 = _cagr(annual, 3), _cagr(annual, 5)
     rule5 = dgr3 is not None and dgr5 is not None and current_yield + min(dgr3, dgr5) >= 0.09
 
-    common = [y for y in sorted(set(fcf_by_year) & set(paid_by_year)) if y < as_of.year][-5:]
+    common = [y for y in sorted(set(earnings_by_year) & set(paid_by_year)) if y < as_of.year][-5:]
     rule6 = False
-    if len(common) >= 3 and current_yield > 0 and all(fcf_by_year[y] > 0 for y in common):
-        ratios = [paid_by_year[y] / fcf_by_year[y] for y in common]
+    if len(common) >= 3 and current_yield > 0 and all(earnings_by_year[y] > 0 for y in common):
+        ratios = [paid_by_year[y] / earnings_by_year[y] for y in common]
         rule6 = ratios[-1] < 0.75 and _slope(ratios) <= _TOL
 
     rule7 = False
