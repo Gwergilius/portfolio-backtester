@@ -39,6 +39,12 @@ Spot-check of the S&P 500 membership history ([fja05680/sp500][sp500-repo], "Upd
 - `FB` (today `META`) is present on 2018-01-02. Tickers are historical, so the renamed ticker appears under its old name.
 - Each year-start list has 503-506 tickers (2017-2026).
 
+Alpaca price and split check (paper account, SIP feed, raw bars), 2026-12-17:
+
+- Daily bars start on 2016-01-04 and are unadjusted (`AAPL` close 105.35 on that day).
+- Splits: `AAPL` 4.0 on 2020-08-31; `NVDA` 4.0 on 2021-07-20 and 10.0 on 2024-06-10.
+- Removed tickers `TWTR`, `ATVI` and `SIVB` return bars that end at their last trading day (2022-10-27, 2023-10-13, 2023-03-09), so a missing recent price is detectable.
+
 ## Disclaimer
 
 A learning project. Not investment or tax advice.
