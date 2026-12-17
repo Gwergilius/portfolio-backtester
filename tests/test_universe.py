@@ -207,3 +207,16 @@ def test_one_failing_cik_does_not_hide_the_other():
 
     result = build_month(AS_OF, set(), Providers(OneMember(), FakePrices(), FakeDividends(), Half(), {"SPLIT": [10, 11]}), S)
     assert result.candidates.loc["SPLIT", "reasons"] == ""
+
+
+def test_candidates_record_where_the_dividends_came_from():
+    class Sourced(FakeDividends):
+        def source(self, ticker):
+            return "alpaca"
+
+    p = Providers(FakeMembership(), FakePrices(), Sourced(), FakeEdgar(), {})
+    c = build_month(AS_OF, set(), p, S).candidates
+    assert c.loc["GOOD", "dividend_source"] == "alpaca"
+    assert c.loc["NOCIK", "dividend_source"] == ""
+    plain = build_month(AS_OF, set(), providers(), S).candidates
+    assert (plain["dividend_source"] == "").all()

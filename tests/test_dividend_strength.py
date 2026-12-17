@@ -129,3 +129,49 @@ def test_yfinance_loader_without_any_history_is_empty_data_not_a_crash(monkeypat
     monkeypatch.setattr(yfinance, "Ticker", Ticker)
     with pytest.raises(EmptyDataError):
         yfinance_dividend_loader("TWTR")
+
+
+def test_adjust_for_splits_moves_dividends_to_todays_basis():
+    from backtester.data.dividends import adjust_for_splits
+
+    dividends = pd.Series([0.52, 0.82, 0.20], index=pd.to_datetime(["2019-05-01", "2020-05-01", "2021-05-01"]))
+    splits = pd.Series([4.0], index=pd.to_datetime(["2020-08-31"]))
+    assert list(adjust_for_splits(dividends, splits)) == [0.13, 0.205, 0.20]
+    assert list(adjust_for_splits(dividends, pd.Series(dtype=float))) == [0.52, 0.82, 0.20]
+
+
+def test_fallback_source_is_used_when_the_primary_has_no_history_and_is_recorded(tmp_path):
+    from backtester.cache import EmptyDataError
+
+    def primary(ticker):
+        raise EmptyDataError("no yahoo history")
+
+    fallback_series = pd.Series([0.4], index=pd.to_datetime(["2016-02-25"]))
+    store = DividendStore(DataCache(tmp_path), primary, fallback=lambda t: fallback_series)
+    assert list(store.dividends("TWX")) == [0.4]
+    assert store.source("TWX") == "alpaca"
+    again = DividendStore(DataCache(tmp_path), None, fallback=None)
+    assert list(again.dividends("TWX")) == [0.4] and again.source("TWX") == "alpaca"
+
+
+def test_primary_dividends_are_labelled_yfinance_and_other_errors_skip_the_fallback(tmp_path):
+    s = pd.Series([0.5], index=pd.to_datetime(["2020-02-10"]))
+    store = DividendStore(DataCache(tmp_path), lambda t: s, fallback=lambda t: pytest.fail("no fallback expected"))
+    store.dividends("KO")
+    assert store.source("KO") == "yfinance"
+
+    def boom(t):
+        raise ConnectionError()
+
+    with pytest.raises(ConnectionError):
+        DividendStore(DataCache(tmp_path), boom, fallback=lambda t: pytest.fail("no fallback")).dividends("PEP")
+
+
+def test_without_a_fallback_empty_history_still_raises(tmp_path):
+    from backtester.cache import EmptyDataError
+
+    def primary(ticker):
+        raise EmptyDataError("x")
+
+    with pytest.raises(EmptyDataError):
+        DividendStore(DataCache(tmp_path), primary).dividends("TWX")

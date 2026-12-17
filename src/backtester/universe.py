@@ -17,8 +17,9 @@ from backtester.settings import Settings
 _STALE_DAYS = 7
 _COLUMNS = [
     "sector", "roe", "fcf_margin", "debt_to_equity", "pe", "peg", "fcf_yield", "dividend_score", "bar_count",
-    "quality", "valuation", "dividend", "total", "rank", "selected", "reasons",
+    "quality", "valuation", "dividend", "total", "rank", "selected", "dividend_source", "reasons",
 ]
+_NUMERIC = _COLUMNS[1:-3]
 
 
 @dataclass(frozen=True)
@@ -97,21 +98,21 @@ def _index_yield(providers: Providers, as_of: date) -> float:
 
 
 def _evaluate(ticker: str, as_of: date, providers: Providers, settings: Settings, index_yield: float, ticker_map: dict):
-    """Return `(Metrics | None, sector, reasons)` for one index member."""
+    """Return `(Metrics | None, sector, reasons, dividend_source)` for one index member."""
     ciks = resolve_ciks(ticker, ticker_map, providers.cik_overrides)
     if not ciks:
-        return None, "", ["no_cik"]
+        return None, "", ["no_cik"], ""
     try:
         bars = providers.prices.bars(ticker)
     except EmptyDataError:
-        return None, "", ["no_price"]
+        return None, "", ["no_price"], ""
     except Exception as error:
         if _not_found(error):
-            return None, "", ["no_price"]
+            return None, "", ["no_price"], ""
         raise
     status = price_status(bars, as_of)
     if status:
-        return None, "", [status]
+        return None, "", [status], ""
     bars = bars[bars.index < pd.Timestamp(as_of)]
     documents, sic = [], None
     for cik in ciks:
@@ -126,22 +127,23 @@ def _evaluate(ticker: str, as_of: date, providers: Providers, settings: Settings
                 continue
             raise
     if not documents or sic is None:
-        return None, "", ["missing_data"]
+        return None, "", ["missing_data"], ""
     facts, sector = merge_company_facts(documents), sector_from_sic(sic)
     try:
         dividends = providers.dividends.dividends(ticker)
     except EmptyDataError:
-        return None, "", ["missing_data"]
+        return None, "", ["missing_data"], ""
     except Exception as error:
         if _not_found(error):
-            return None, "", ["missing_data"]
+            return None, "", ["missing_data"], ""
         raise
     splits = providers.prices.splits(ticker)
     f = snapshot(facts, as_of)
     strength = assess(dividends, _today_basis(bars["close"], splits), f.fcf_by_year, f.dividends_paid_by_year,
                       index_yield, as_of)
     metrics = compute_metrics(ticker, sector, f, float(bars["close"].iloc[-1]), splits, strength.score, len(bars), as_of)
-    return metrics, sector, rejection_reasons(metrics, settings)
+    source = getattr(providers.dividends, "source", None)
+    return metrics, sector, rejection_reasons(metrics, settings), source(ticker) if callable(source) else ""
 
 
 def build_month(as_of: date, previous: set[str], providers: Providers, settings: Settings) -> MonthResult:
@@ -157,9 +159,9 @@ def build_month(as_of: date, previous: set[str], providers: Providers, settings:
     rows: dict[str, dict] = {}
     passing: list[Metrics] = []
     for ticker in members:
-        metrics, sector, reasons = _evaluate(ticker, as_of, providers, settings, index_yield, ticker_map)
+        metrics, sector, reasons, dividend_source = _evaluate(ticker, as_of, providers, settings, index_yield, ticker_map)
         row = dict.fromkeys(_COLUMNS)
-        row.update(sector=sector, selected=False, reasons=";".join(reasons))
+        row.update(sector=sector, selected=False, dividend_source=dividend_source, reasons=";".join(reasons))
         if metrics is not None:
             row.update(sector=metrics.sector, roe=metrics.roe, fcf_margin=metrics.fcf_margin,
                        debt_to_equity=metrics.debt_to_equity, pe=metrics.pe, peg=metrics.peg,
@@ -183,7 +185,7 @@ def build_month(as_of: date, previous: set[str], providers: Providers, settings:
                           settings.sector_cap, settings.keep_rank)
     candidates.loc[selected, "selected"] = True
     candidates["selected"] = candidates["selected"].astype(bool)
-    for column in _COLUMNS[1:-2]:
+    for column in _NUMERIC:
         candidates[column] = pd.to_numeric(candidates[column]).astype(float)
     if len(passing) < settings.min_universe:
         warnings.append(

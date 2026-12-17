@@ -10,7 +10,7 @@ from pathlib import Path
 import pandas as pd
 
 from backtester.cache import DataCache
-from backtester.data.dividends import DividendStore, yfinance_dividend_loader
+from backtester.data.dividends import DividendStore, alpaca_dividend_loader, yfinance_dividend_loader
 from backtester.data.edgar import EdgarClient, load_cik_overrides
 from backtester.data.membership import download_membership
 from backtester.data.prices import PriceStore, alpaca_loaders
@@ -47,10 +47,14 @@ def real_providers(settings: Settings) -> Providers:
     bar_loader, split_loader = alpaca_loaders(
         os.environ["APCA_API_KEY_ID"], os.environ["APCA_API_SECRET_KEY"], settings.start, settings.end
     )
+    split_loader = with_retries(split_loader)
+    fallback = alpaca_dividend_loader(
+        os.environ["APCA_API_KEY_ID"], os.environ["APCA_API_SECRET_KEY"], settings.start, settings.end, split_loader
+    )
     return Providers(
         membership=download_membership(cache),
-        prices=PriceStore(cache, with_retries(bar_loader), with_retries(split_loader)),
-        dividends=DividendStore(cache, with_retries(yfinance_dividend_loader)),
+        prices=PriceStore(cache, with_retries(bar_loader), split_loader),
+        dividends=DividendStore(cache, with_retries(yfinance_dividend_loader), fallback=with_retries(fallback)),
         edgar=EdgarClient(cache, os.environ["SEC_USER_AGENT"], trim=trim_facts),
         cik_overrides=load_cik_overrides(OVERRIDES) if OVERRIDES.is_file() else {},
     )
