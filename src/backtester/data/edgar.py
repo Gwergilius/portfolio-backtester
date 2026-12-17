@@ -37,20 +37,54 @@ def sector_from_sic(sic: int) -> str:
     return "Industrials"
 
 
-def resolve_cik(ticker: str, ticker_map: dict[str, int], overrides: dict[str, int]) -> int | None:
-    """CIK for a ticker: override first, then the SEC map in either dot or dash notation."""
+def resolve_ciks(ticker: str, ticker_map: dict[str, int], overrides: dict) -> list[int]:
+    """All CIKs of a ticker, primary first.
+
+    Overrides win; a value is one CIK or a list of CIKs (a company that filed under a new
+    legal entity after a reorganisation). Otherwise the SEC map is used in dot or dash notation.
+    """
     if ticker in overrides:
-        return overrides[ticker]
+        value = overrides[ticker]
+        return [int(c) for c in value] if isinstance(value, (list, tuple)) else [int(value)]
     for candidate in (ticker, ticker.replace(".", "-")):
         if candidate in ticker_map:
-            return ticker_map[candidate]
-    return None
+            return [ticker_map[candidate]]
+    return []
 
 
-def load_cik_overrides(path: Path) -> dict[str, int]:
-    """Read `ticker,cik,note` rows into a ticker-to-CIK mapping."""
+def resolve_cik(ticker: str, ticker_map: dict[str, int], overrides: dict) -> int | None:
+    """Primary CIK for a ticker (see `resolve_ciks`), or `None`."""
+    ciks = resolve_ciks(ticker, ticker_map, overrides)
+    return ciks[0] if ciks else None
+
+
+def load_cik_overrides(path: Path) -> dict[str, list[int]]:
+    """Read `ticker,cik,note` rows; several rows of a ticker become its CIK list in file order (first = primary)."""
+    result: dict[str, list[int]] = {}
     with open(path, encoding="utf-8", newline="") as handle:
-        return {row["ticker"]: int(row["cik"]) for row in csv.DictReader(handle)}
+        for row in csv.DictReader(handle):
+            result.setdefault(row["ticker"], []).append(int(row["cik"]))
+    return result
+
+
+def merge_company_facts(documents: list[dict]) -> dict:
+    """Combine the company facts of several CIKs of one company into one document.
+
+    Entries are concatenated per concept and unit; the first (primary) document's entries are
+    placed last, so on equal filing dates it wins. Point-in-time logic then picks the latest
+    filing before the decision date, whichever CIK filed it.
+    """
+    if len(documents) == 1:
+        return documents[0]
+    merged: dict = {"facts": {}}
+    for document in reversed(documents):
+        for taxonomy, concepts in document.get("facts", {}).items():
+            target = merged["facts"].setdefault(taxonomy, {})
+            for concept, node in concepts.items():
+                units = target.setdefault(concept, {"units": {}})["units"]
+                for unit, entries in node.get("units", {}).items():
+                    units.setdefault(unit, []).extend(entries)
+    return merged
 
 
 class EdgarClient:

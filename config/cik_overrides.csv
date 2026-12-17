@@ -15,7 +15,7 @@ ATVI,718877,"Activision Blizzard, Inc."
 AVB,915912,AVALONBAY COMMUNITIES INC
 BBBY,886158,"20230930-DK-Butterfly-1, Inc."
 BCR,9892,BARD C R INC /NJ/
-BHGE,1701605,covers 2017-07 on; Jan-Jun 2017 was Baker Hughes Inc (808362)
+BHGE,1701605,"Baker Hughes Co (BHGE); covers 2017-07 on, the earlier Baker Hughes Inc/LLC filings are not merged (their cover page share counts are 0)"
 BK,1390777,Bank of New York Mellon Corp
 BLL,9389,BALL Corp
 CA,356028,"CA, INC."
@@ -91,7 +91,8 @@ PBCT,1378946,People's United Financial
 PDCO,891024,"PATTERSON COMPANIES, INC."
 PEAK,765880,Healthpeak (shares CIK with HCP)
 PKI,31791,"PerkinElmer, now Revvity"
-PSKY,813828,Paramount Global; successor Paramount Skydance (2041610) has no usable history yet
+PSKY,2041610,"Paramount Skydance (successor, 2025-08 on); history in the Paramount Global row"
+PSKY,813828,Paramount Global (filings until 2025-08)
 PX,884905,Praxair (now Linde Inc)
 PXD,1038357,PIONEER NATURAL RESOURCES CO
 QRVO,1604778,"Qorvo, Inc."
@@ -124,7 +125,8 @@ WBD,1437107,ex-Discovery Inc
 WCG,1279363,"WELLCARE HEALTH PLANS, INC."
 WFM,865436,WHOLE FOODS MARKET INC
 WLTW,1140536,WILLIS TOWERS WATSON PLC
-WRK,1732845,"covers 2018-11 on; earlier months use old WestRock (1636023), not merged"
+WRK,1732845,"WestRock Co (holding company, 2018-11 on)"
+WRK,1636023,WRKCo Inc / old WestRock (filings until FY2017)
 WYND,1361658,"Wyndham Worldwide, now Travel + Leisure"
 XEC,1168054,CIMAREX ENERGY CO
 XL,875159,XL GROUP LTD

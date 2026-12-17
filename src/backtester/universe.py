@@ -7,7 +7,7 @@ from datetime import date, timedelta
 import pandas as pd
 
 from backtester.cache import EmptyDataError
-from backtester.data.edgar import resolve_cik, sector_from_sic
+from backtester.data.edgar import merge_company_facts, resolve_ciks, sector_from_sic
 from backtester.data.prices import split_factor
 from backtester.dividend_strength import assess, regular_dividends
 from backtester.fundamentals import snapshot
@@ -98,8 +98,8 @@ def _index_yield(providers: Providers, as_of: date) -> float:
 
 def _evaluate(ticker: str, as_of: date, providers: Providers, settings: Settings, index_yield: float, ticker_map: dict):
     """Return `(Metrics | None, sector, reasons)` for one index member."""
-    cik = resolve_cik(ticker, ticker_map, providers.cik_overrides)
-    if cik is None:
+    ciks = resolve_ciks(ticker, ticker_map, providers.cik_overrides)
+    if not ciks:
         return None, "", ["no_cik"]
     try:
         bars = providers.prices.bars(ticker)
@@ -113,9 +113,22 @@ def _evaluate(ticker: str, as_of: date, providers: Providers, settings: Settings
     if status:
         return None, "", [status]
     bars = bars[bars.index < pd.Timestamp(as_of)]
+    documents, sic = [], None
+    for cik in ciks:
+        try:
+            documents.append(providers.edgar.company_facts(cik))
+            if sic is None:
+                sic = providers.edgar.sic(cik)
+        except EmptyDataError:
+            continue
+        except Exception as error:
+            if _not_found(error):
+                continue
+            raise
+    if not documents or sic is None:
+        return None, "", ["missing_data"]
+    facts, sector = merge_company_facts(documents), sector_from_sic(sic)
     try:
-        facts = providers.edgar.company_facts(cik)
-        sector = sector_from_sic(providers.edgar.sic(cik))
         dividends = providers.dividends.dividends(ticker)
     except EmptyDataError:
         return None, "", ["missing_data"]

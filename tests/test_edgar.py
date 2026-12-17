@@ -2,7 +2,9 @@
 import pytest
 
 from backtester.cache import DataCache
-from backtester.data.edgar import EdgarClient, load_cik_overrides, resolve_cik, sector_from_sic
+from backtester.data.edgar import (
+    EdgarClient, load_cik_overrides, merge_company_facts, resolve_cik, resolve_ciks, sector_from_sic,
+)
 
 
 @pytest.mark.parametrize("sic, sector", [
@@ -26,7 +28,7 @@ def test_override_wins_over_ticker_map():
 def test_load_cik_overrides(tmp_path):
     path = tmp_path / "o.csv"
     path.write_text("ticker,cik,note\nFB,1326801,renamed to META\n", encoding="utf-8")
-    assert load_cik_overrides(path) == {"FB": 1326801}
+    assert load_cik_overrides(path) == {"FB": [1326801]}
 
 
 class FakeResponse:
@@ -73,3 +75,36 @@ def test_company_facts_can_be_trimmed_before_caching(tmp_path):
     client = EdgarClient(DataCache(tmp_path), "ua", session=session, min_interval=0, trim=lambda d: {"facts": d["facts"]})
     assert client.company_facts(5) == {"facts": {"x": 1}}
     assert EdgarClient(DataCache(tmp_path), "ua", session=FakeSession({}), min_interval=0).company_facts(5) == {"facts": {"x": 1}}
+
+
+def test_resolve_ciks_returns_every_override_with_the_primary_first():
+    overrides = {"WRK": [1732845, 1636023], "FB": 1326801}
+    assert resolve_ciks("WRK", {}, overrides) == [1732845, 1636023]
+    assert resolve_ciks("FB", {}, overrides) == [1326801]
+    assert resolve_ciks("BRK.B", {"BRK-B": 1067983}, overrides) == [1067983]
+    assert resolve_ciks("ZZZZ", {}, overrides) == []
+    assert resolve_cik("WRK", {}, overrides) == 1732845
+
+
+def test_load_cik_overrides_groups_several_rows_of_a_ticker_in_file_order(tmp_path):
+    path = tmp_path / "o.csv"
+    path.write_text("ticker,cik,note\nWRK,1732845,new\nFB,1326801,x\nWRK,1636023,old\n", encoding="utf-8")
+    assert load_cik_overrides(path) == {"WRK": [1732845, 1636023], "FB": [1326801]}
+
+
+def test_merge_company_facts_concatenates_entries_and_lets_the_primary_win_ties():
+    def doc(val):
+        return {"facts": {"us-gaap": {"NetIncomeLoss": {"units": {"USD": [
+            {"start": "2019-01-01", "end": "2019-12-31", "val": val, "filed": "2020-02-01"}]}}}}}
+
+    other = {"facts": {"us-gaap": {"Revenues": {"units": {"USD": [
+        {"start": "2019-01-01", "end": "2019-12-31", "val": 7, "filed": "2020-02-01"}]}}}}}
+    merged = merge_company_facts([doc(1), doc(2), other])
+    assert set(merged["facts"]["us-gaap"]) == {"NetIncomeLoss", "Revenues"}
+    entries = merged["facts"]["us-gaap"]["NetIncomeLoss"]["units"]["USD"]
+    assert [e["val"] for e in entries] == [2, 1]  # the primary (first document) comes last, so it wins ties
+
+
+def test_merge_of_a_single_document_is_that_document():
+    only = {"facts": {"dei": {"X": {"units": {"shares": [{"end": "2020-01-01", "val": 1, "filed": "2020-02-01"}]}}}}}
+    assert merge_company_facts([only]) == only

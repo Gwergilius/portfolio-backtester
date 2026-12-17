@@ -70,6 +70,10 @@ Futtatás: `python -m backtester.cli build-universe --from 2017-01 --to 2026-11 
   1. `no_cik` (132 különböző ticker, például `AES`, `AVB`, `EA`, `EQR`, `BK`, `HOLX`, `MMC`, `K`): az SEC tickerfájlja csak a mai tickereket tartalmazza. Az SEC cégkeresője automatikus kéréseket elutasít, ezért a kivezetett, átnevezett vagy magánkézbe került cégek CIK-jéhez nincs automatikus forrás. A felülírás minden hónapra érvényes, ezért csak olyan átnevezett tickerekre jó, amelyek utódja még benyújt.
   2. `missing_data`: 35%-a `Financials`, 16%-a `Real Estate`, amelyek cash flow kimutatásában nincs beruházási kiadás tag, így a szabad cash flow nem számolható, és a kemény szűrő (FCF > 0) nem alkalmazható. A többi főleg elavult vagy hiányzó adósság-tag.
 
+CIK-felülírások (`config/cik_overrides.csv`, fejléc `ticker,cik,note`), hozzáadva 2026-12-17-én: 130 kivezetett, átnevezett vagy magánkézbe került indexcég tickere, mindegyik CIK-et az EDGAR-ral ellenőriztem (név, SIC, és hogy az éves nettó eredmény lefedi a tagsági időszakot). Egy tickerhez több sor is tartozhat: az első az elsődleges CIK, a többi régebbi vagy utód jogi személy, amelyek adatait egyesíti a rendszer (a döntési nap előtti legkésőbbi bejelentés érvényes; azonos dátumnál az elsődleges nyer). Ez a `WRK` és a `PSKY` esetén él; a `BHGE` egy CIK-es marad, mert a régi Baker Hughes LLC bejelentéseinek címlapja 0 részvényt jelez. Nem feloldható: az `FRC` és az `SBNY` az FDIC-nek jelent, nem az SEC-nek.
+
+A fenti lefedettségi számok ezeket a felülírásokat **megelőzően** készültek, az újramérés a build újrafuttatását igényli.
+
 ## Felelősségkizárás
 
 Tanulási projekt. Nem befektetési vagy adótanácsadás.

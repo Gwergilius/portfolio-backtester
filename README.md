@@ -70,6 +70,10 @@ Run `python -m backtester.cli build-universe --from 2017-01 --to 2026-11 --out o
   1. `no_cik` (132 distinct tickers, for example `AES`, `AVB`, `EA`, `EQR`, `BK`, `HOLX`, `MMC`, `K`): the SEC ticker file lists current tickers only. SEC's company search refuses automated requests, so there is no automatic source for the CIK of a delisted, renamed or taken-private company. An override applies to all months, so it fits only renamed tickers whose successor still files.
   2. `missing_data`: 35% of it is `Financials` and 16% `Real Estate`, whose cash flow statements have no capital expenditure tag, so free cash flow cannot be computed and the hard filter (FCF > 0) cannot be applied. The rest is mostly an outdated or absent debt tag.
 
+CIK overrides (`config/cik_overrides.csv`, header `ticker,cik,note`), added 2026-12-17: 130 tickers of delisted, renamed or taken-private index members, each CIK checked against EDGAR (name, SIC and annual net income covering the membership period). A ticker may have several rows: the first is the primary CIK, the others are older or successor legal entities whose facts are merged (latest filing before the decision date wins; on equal dates the primary wins). Used for `WRK`, `PSKY`; `BHGE` stays single because the old Baker Hughes LLC filings report 0 shares on the cover page. Not resolvable: `FRC` and `SBNY` report to the FDIC, not the SEC.
+
+The coverage figures above were measured **before** these overrides; the build must be re-run to measure them again.
+
 ## Disclaimer
 
 A learning project. Not investment or tax advice.

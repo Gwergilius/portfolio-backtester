@@ -167,3 +167,43 @@ def test_candidates_have_proper_dtypes():
     c = build_month(AS_OF, set(), providers(), S).candidates
     assert c["selected"].dtype == bool
     assert c["total"].dtype == float and c["rank"].dtype == float
+
+
+def test_company_with_two_ciks_is_evaluated_from_the_merged_facts():
+    full = good_facts()
+    equity = {"StockholdersEquity": full["facts"]["us-gaap"].pop("StockholdersEquity")}
+    old, new = {"facts": {"us-gaap": equity}}, full
+
+    class SplitFacts(FakeEdgar):
+        def company_facts(self, cik):
+            return {10: new, 11: old}[cik]
+
+        def ticker_map(self):
+            return {}
+
+    class OneMember(FakeMembership):
+        def members(self, as_of):
+            return ["SPLIT"]
+
+    both = Providers(OneMember(), FakePrices(), FakeDividends(), SplitFacts(), {"SPLIT": [10, 11]})
+    only_primary = Providers(OneMember(), FakePrices(), FakeDividends(), SplitFacts(), {"SPLIT": [10]})
+    assert build_month(AS_OF, set(), both, S).candidates.loc["SPLIT", "reasons"] == ""
+    assert build_month(AS_OF, set(), only_primary, S).candidates.loc["SPLIT", "reasons"] == "missing_data"
+
+
+def test_one_failing_cik_does_not_hide_the_other():
+    class Half(FakeEdgar):
+        def company_facts(self, cik):
+            if cik == 11:
+                raise EmptyDataError("gone")
+            return good_facts()
+
+        def ticker_map(self):
+            return {}
+
+    class OneMember(FakeMembership):
+        def members(self, as_of):
+            return ["SPLIT"]
+
+    result = build_month(AS_OF, set(), Providers(OneMember(), FakePrices(), FakeDividends(), Half(), {"SPLIT": [10, 11]}), S)
+    assert result.candidates.loc["SPLIT", "reasons"] == ""

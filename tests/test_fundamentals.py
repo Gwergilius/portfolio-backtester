@@ -185,3 +185,11 @@ def test_shares_fall_back_to_balance_sheet_count_when_cover_page_is_stale():
     balance = facts_with("CommonStockSharesOutstanding", [inst("2020-12-31", 2000, "2021-02-01")], unit="shares")
     s = snapshot(merge(cover, balance), date(2021, 3, 1))
     assert (s.shares, s.shares_date) == (2000, date(2020, 12, 31))
+
+
+def test_a_zero_cover_page_share_count_is_ignored():
+    cover = facts_with("EntityCommonStockSharesOutstanding", [inst("2020-12-31", 0, "2021-02-01")], "dei", "shares")
+    balance = facts_with("CommonStockSharesOutstanding", [inst("2020-11-30", 500, "2021-01-15")], unit="shares")
+    s = snapshot(merge(cover, balance), date(2021, 3, 1))
+    assert (s.shares, s.shares_date) == (500, date(2020, 11, 30))
+    assert snapshot(cover, date(2021, 3, 1)).shares is None

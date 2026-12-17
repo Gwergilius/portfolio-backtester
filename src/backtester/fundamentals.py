@@ -184,16 +184,21 @@ def _debt(facts: dict, as_of: date) -> tuple[float | None, bool]:
     return sum(part.get(ref, 0.0) for part in (primary, current, short)), False
 
 
+def _positive(values: dict) -> dict:
+    """Drop zero or negative counts: a share count of 0 is a filing artefact, never a real company."""
+    return {k: v for k, v in values.items() if v and v > 0}
+
+
 def _shares(facts: dict, as_of: date) -> tuple[float | None, date | None]:
     """Share count: cover page if fresh, else the freshest of the balance-sheet and weighted-average counts."""
-    cover = _latest_instant(_instants(facts, ["EntityCommonStockSharesOutstanding"], as_of, "dei"), as_of)
+    cover = _latest_instant(_positive(_instants(facts, ["EntityCommonStockSharesOutstanding"], as_of, "dei")), as_of)
     if cover:
         return cover[1], cover[0]
     options: list[tuple[date, float]] = []
-    balance = _latest_instant(_instants(facts, ["CommonStockSharesOutstanding"], as_of), as_of)
+    balance = _latest_instant(_positive(_instants(facts, ["CommonStockSharesOutstanding"], as_of)), as_of)
     if balance:
         options.append(balance)
-    weighted = _durations(facts, _SHARES_WEIGHTED, as_of)
+    weighted = {p: v for p, v in _durations(facts, _SHARES_WEIGHTED, as_of).items() if v and v > 0}
     if weighted:
         period = max(weighted, key=lambda p: (p[1], _days(p)))
         if (as_of - period[1]).days <= _STALE_DAYS:
