@@ -72,7 +72,21 @@ Futtatás: `python -m backtester.cli build-universe --from 2017-01 --to 2026-11 
 
 CIK-felülírások (`config/cik_overrides.csv`, fejléc `ticker,cik,note`), hozzáadva 2026-12-17-én: 130 kivezetett, átnevezett vagy magánkézbe került indexcég tickere, mindegyik CIK-et az EDGAR-ral ellenőriztem (név, SIC, és hogy az éves nettó eredmény lefedi a tagsági időszakot). Egy tickerhez több sor is tartozhat: az első az elsődleges CIK, a többi régebbi vagy utód jogi személy, amelyek adatait egyesíti a rendszer (a döntési nap előtti legkésőbbi bejelentés érvényes; azonos dátumnál az elsődleges nyer). Ez a `WRK` és a `PSKY` esetén él; a `BHGE` egy CIK-es marad, mert a régi Baker Hughes LLC bejelentéseinek címlapja 0 részvényt jelez. Nem feloldható: az `FRC` és az `SBNY` az FDIC-nek jelent, nem az SEC-nek.
 
-A fenti lefedettségi számok ezeket a felülírásokat **megelőzően** készültek, az újramérés a build újrafuttatását igényli.
+A lefedettség újramérve a felülírások és egy Alpaca-osztaléktartalék után (2026-12-17, ugyanaz a 60 008 tag-hónap). A kivezetett tickereknek nincs Yahoo-előzményük, ezért ha a yfinance nem ad, az osztalék az Alpacától jön (előzmény csak 2016-tól, split-korrigálva; oszlop: `dividend_source`: yfinance 54 900, alpaca 4 937 tag-hónap). Ezek a cégek jelöltek maradnak, de a korai hónapokban az előzményigényes osztalékszabályokon alacsonyan pontoznak.
+
+| Kizárási kód | Tag-hónap | Arány | Korábban |
+|---|---|---|---|
+| `no_cik` | 68 | 0,1% | 10,4% |
+| `no_price` | 101 | 0,2% | 0,1% |
+| `stale_price` | 2 | 0,0% | 0,0% |
+| `missing_data` | 8 282 | 13,8% | 12,1% |
+| a négy bármelyike | 8 453 | **14,1%** | 22,5% |
+
+- Évenként: 14,7% (2017), 13,8%, 13,1%, 12,0%, 13,0%, 13,8%, 13,9%, 14,3%, 16,3%, 16,2% (2026). 25 kiválasztott alatti hónap: 0; minden hónapban legalább 90 jelölt megy át a kemény szűrőkön (medián 128).
+- **Az 5%-os határ fölött maradtunk.** A teljes hiányt a `missing_data` adja, és az idő során állandó, tehát szerkezeti:
+  - `Financials` és `Real Estate` (4 029 tag-hónap, az összes 6,7%-a): nincs beruházási kiadás tag, így az FCF nem számolható. Ha máshol mindent kijavítunk, ez akkor is 5% fölött marad, ezért az FCF-szűrőről e szektorokra döntés kell.
+  - Más szektorok (4 253 tag-hónap, 7,1%): elavult adósság-tag (1 302, pl. `VRTX`, `ANET`; nulla adósságnak olvasni nem biztonságos, mert az `F` ugyanígy néz ki), egyedi vagy hiányzó capex-tag (979, pl. `NEE`, `DTE`), csak osztályonkénti részvényszám (238, `V`, `STZ`), valamint olyan cégek, amelyek mai CIK-je új holdingtársaság előzmény nélkül (kb. 450, pl. `XOM`; több CIK-felülírással javítható), illetve valóban új cégek (`GEV`, `SOLV`).
+
 
 ## Felelősségkizárás
 

@@ -72,7 +72,21 @@ Run `python -m backtester.cli build-universe --from 2017-01 --to 2026-11 --out o
 
 CIK overrides (`config/cik_overrides.csv`, header `ticker,cik,note`), added 2026-12-17: 130 tickers of delisted, renamed or taken-private index members, each CIK checked against EDGAR (name, SIC and annual net income covering the membership period). A ticker may have several rows: the first is the primary CIK, the others are older or successor legal entities whose facts are merged (latest filing before the decision date wins; on equal dates the primary wins). Used for `WRK`, `PSKY`; `BHGE` stays single because the old Baker Hughes LLC filings report 0 shares on the cover page. Not resolvable: `FRC` and `SBNY` report to the FDIC, not the SEC.
 
-The coverage figures above were measured **before** these overrides; the build must be re-run to measure them again.
+Coverage re-measured after the overrides and an Alpaca dividend fallback (2026-12-17, same 60,008 member-months). Delisted tickers have no Yahoo history, so when yfinance has none the dividends come from Alpaca (history from 2016 only, split-adjusted; column `dividend_source`: yfinance 54,900, alpaca 4,937 member-months). Those companies stay candidates but score low on the history-hungry dividend rules in early months.
+
+| Rejection code | Member-months | Share | Before |
+|---|---|---|---|
+| `no_cik` | 68 | 0.1% | 10.4% |
+| `no_price` | 101 | 0.2% | 0.1% |
+| `stale_price` | 2 | 0.0% | 0.0% |
+| `missing_data` | 8,282 | 13.8% | 12.1% |
+| any of the four | 8,453 | **14.1%** | 22.5% |
+
+- By year: 14.7% (2017), 13.8%, 13.1%, 12.0%, 13.0%, 13.8%, 13.9%, 14.3%, 16.3%, 16.2% (2026). Months below 25 selected: 0; at least 90 candidates pass the hard filters in every month (median 128).
+- **Still above the 5% limit.** `missing_data` is now the whole gap and is flat over time, so it is structural:
+  - `Financials` and `Real Estate` (4,029 member-months, 6.7% of all): no capital expenditure tag, so FCF cannot be computed. Even a perfect fix elsewhere leaves this above 5%, so it needs a decision on the FCF filter for these sectors.
+  - Other sectors (4,253 member-months, 7.1%): an outdated debt tag (1,302, e.g. `VRTX`, `ANET`; unsafe to read as zero debt because `F` looks the same), custom or missing capex tags (979, e.g. `NEE`, `DTE`), share counts only by class (238, `V`, `STZ`), and companies whose current CIK is a new holding company without history (about 450, e.g. `XOM`; fixable with more CIK overrides) or that are genuinely new (`GEV`, `SOLV`).
+
 
 ## Disclaimer
 
