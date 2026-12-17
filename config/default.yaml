@@ -1,0 +1,13 @@
+# Default configuration of the monthly universe build (see specification.md, sections 4 and 7.2).
+start: 2016-01-01
+end: 2026-11-30
+universe_size: 30
+sector_cap: 6
+keep_rank: 40          # incumbents stay while ranked <= keep_rank
+min_universe: 25       # fewer passing candidates: keep the universe small and warn
+min_bars: 252          # hard filter: daily bars required
+min_roe: 0.15          # hard filter: ROE must exceed this
+max_debt_to_equity: 1.0  # hard filter: not applied to Financials
+weight_quality: 0.35
+weight_valuation: 0.30
+weight_dividend: 0.35
