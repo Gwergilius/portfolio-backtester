@@ -2,6 +2,7 @@
 [spec]: specification.hu.md
 [plan-m1]: docs/superpowers/plans/2026-12-03-m1-data-and-universe.hu.md
 [readme-en]: README.md
+[sp500-repo]: https://github.com/fja05680/sp500
 [project-doc]: docs/project-document.hu.md
 
 <!-- Image links -->
@@ -29,6 +30,69 @@ Copy-Item .env.template .env
 ```
 
 A `.env` nem kerül be a verziókezelésbe.
+
+## Adatellenőrzések
+
+Az S&P 500 tagságtörténet ([fja05680/sp500][sp500-repo], "Updated" fájl) szúrópróbája, 2026-12-17:
+
+- A `TSLA` 2020-12-01-jén nincs benne, 2021-01-04-én benne van.
+- Az `FB` (ma `META`) 2018-01-02-án benne van. A tickerek történeti nevek, ezért az átnevezett ticker a régi nevén szerepel.
+- Minden év eleji lista 503-506 tickert tartalmaz (2017-2026).
+
+Az Alpaca ár- és splitellenőrzése (paper számla, SIP feed, nyers árak), 2026-12-17:
+
+- A napi árak 2016-01-04-től indulnak, és nem korrigáltak (az `AAPL` záróára aznap 105,35).
+- Splitek: `AAPL` 4,0 (2020-08-31); `NVDA` 4,0 (2021-07-20) és 10,0 (2024-06-10).
+- A kivezetett `TWTR`, `ATVI` és `SIVB` árai az utolsó kereskedési napjukon érnek véget (2022-10-27, 2023-10-13, 2023-03-09), így a hiányzó friss ár észlelhető.
+
+Az univerzumépítés kézi ellenőrzése, 2019-01 hónap (döntési nap 2019-01-02), 2026-12-17:
+
+| Cég | TTM nettó eredmény | Saját tőke | Utolsó záró | Összevetve |
+|---|---|---|---|---|
+| `AMAT` (1. hely) | 3 313 M USD | 6 839 M USD | 32,74 | FY2018 10-K, 2018-12-13-án benyújtva (eredménykimutatás és mérleg); a Yahoo 2018-12-31-i záróára |
+| `ROST` (3. hely) | 1 596,5 M USD = FY2017 1 362,8 + 9 hónap 1 145,8 - előző évi 9 hónap 912,0 | 3 187,2 M USD | 83,20 | FY2017 10-K és a 2018-12-12-én benyújtott 10-Q; a Yahoo 2018-12-31-i záróára |
+
+Minden adat egyezik a bejelentésekkel és a második árforrással.
+
+Futtatás: `python -m backtester.cli build-universe --from 2017-01 --to 2026-11 --out output/full` (119 hónap, 60 008 tag-hónap), 2026-12-17. CIK-felülírást még nem adtam hozzá (lásd lent).
+
+| Kizárási kód | Tag-hónap | Arány |
+|---|---|---|
+| `no_cik` | 6 214 | 10,4% |
+| `no_price` | 61 | 0,1% |
+| `stale_price` | 0 | 0,0% |
+| `missing_data` | 7 232 | 12,1% |
+| a négy bármelyike | 13 507 | **22,5%** |
+
+- Évenkénti arány: a `no_cik` 19,6%-ról (2017) 1,7%-ra (2026) csökken; a `missing_data` 11,1%-ról 15,5%-ra nő.
+- 25 kiválasztott cég alatti hónap: 0. Minden hónapban legalább 82 jelölt megy át a kemény szűrőkön, az univerzum mindig 30 elemű.
+- **Az 5%-os határ túllépve, ezért az M2 döntésre vár.** Két ok:
+  1. `no_cik` (132 különböző ticker, például `AES`, `AVB`, `EA`, `EQR`, `BK`, `HOLX`, `MMC`, `K`): az SEC tickerfájlja csak a mai tickereket tartalmazza. Az SEC cégkeresője automatikus kéréseket elutasít, ezért a kivezetett, átnevezett vagy magánkézbe került cégek CIK-jéhez nincs automatikus forrás. A felülírás minden hónapra érvényes, ezért csak olyan átnevezett tickerekre jó, amelyek utódja még benyújt.
+  2. `missing_data`: 35%-a `Financials`, 16%-a `Real Estate`, amelyek cash flow kimutatásában nincs beruházási kiadás tag, így a szabad cash flow nem számolható, és a kemény szűrő (FCF > 0) nem alkalmazható. A többi főleg elavult vagy hiányzó adósság-tag.
+
+CIK-felülírások (`config/cik_overrides.csv`, fejléc `ticker,cik,note`), hozzáadva 2026-12-17-én: 130 kivezetett, átnevezett vagy magánkézbe került indexcég tickere, mindegyik CIK-et az EDGAR-ral ellenőriztem (név, SIC, és hogy az éves nettó eredmény lefedi a tagsági időszakot). Egy tickerhez több sor is tartozhat: az első az elsődleges CIK, a többi régebbi vagy utód jogi személy, amelyek adatait egyesíti a rendszer (a döntési nap előtti legkésőbbi bejelentés érvényes; azonos dátumnál az elsődleges nyer). Ez a `WRK` és a `PSKY` esetén él; a `BHGE` egy CIK-es marad, mert a régi Baker Hughes LLC bejelentéseinek címlapja 0 részvényt jelez. Nem feloldható: az `FRC` és az `SBNY` az FDIC-nek jelent, nem az SEC-nek.
+
+A lefedettség újramérve a felülírások és egy Alpaca-osztaléktartalék után (2026-12-17, ugyanaz a 60 008 tag-hónap). A kivezetett tickereknek nincs Yahoo-előzményük, ezért ha a yfinance nem ad, az osztalék az Alpacától jön (előzmény csak 2016-tól, split-korrigálva; oszlop: `dividend_source`: yfinance 54 900, alpaca 4 937 tag-hónap). Ezek a cégek jelöltek maradnak, de a korai hónapokban az előzményigényes osztalékszabályokon alacsonyan pontoznak.
+
+| Kizárási kód | Tag-hónap | Arány | Korábban |
+|---|---|---|---|
+| `no_cik` | 68 | 0,1% | 10,4% |
+| `no_price` | 101 | 0,2% | 0,1% |
+| `stale_price` | 2 | 0,0% | 0,0% |
+| `missing_data` | 8 282 | 13,8% | 12,1% |
+| a négy bármelyike | 8 453 | **14,1%** | 22,5% |
+
+- Évenként: 14,7% (2017), 13,8%, 13,1%, 12,0%, 13,0%, 13,8%, 13,9%, 14,3%, 16,3%, 16,2% (2026). 25 kiválasztott alatti hónap: 0; minden hónapban legalább 90 jelölt megy át a kemény szűrőkön (medián 128).
+- **Az 5%-os határ fölött maradtunk.** A teljes hiányt a `missing_data` adja, és az idő során állandó, tehát szerkezeti:
+  - `Financials` és `Real Estate` (4 029 tag-hónap, az összes 6,7%-a): nincs beruházási kiadás tag, így az FCF nem számolható. Ha máshol mindent kijavítunk, ez akkor is 5% fölött marad, ezért az FCF-szűrőről e szektorokra döntés kell.
+  - Más szektorok (4 253 tag-hónap, 7,1%): elavult adósság-tag (1 302, pl. `VRTX`, `ANET`; nulla adósságnak olvasni nem biztonságos, mert az `F` ugyanígy néz ki), egyedi vagy hiányzó capex-tag (979, pl. `NEE`, `DTE`), csak osztályonkénti részvényszám (238, `V`, `STZ`), valamint olyan cégek, amelyek mai CIK-je új holdingtársaság előzmény nélkül (kb. 450, pl. `XOM`; több CIK-felülírással javítható), illetve valóban új cégek (`GEV`, `SOLV`).
+
+
+Lefedettség azután, hogy a `Financials` és `Real Estate` szektor szabad cash flow helyett nettó eredményt használ (spec 4.2; 2026-12-17, ugyanaz a 60 008 tag-hónap): `missing_data` 8,5% (volt 13,8%), a négy kód bármelyike **8,8%** (volt 14,1%; az első méréskor 22,5%). Évenként: 10,1% (2017), 9,1%, 8,8%, 7,8%, 7,7%, 8,1%, 8,4%, 8,8%, 9,8%, 9,7% (2026). A kemény szűrőkön átmenő jelöltek száma havonta legalább 91 (medián 134); 25 alatti kiválasztott: nincs. A maradék `missing_data` (5 119): más szektorok 4 253 (elavult adósság-tag 1 302, egyedi vagy hiányzó capex-tag 979, csak osztályonkénti részvényszám 238, új holdingtársaság CIK-je kb. 450, valóban új cégek), `Real Estate` 504, `Financials` 362. **Az 5%-os határ fölött maradtunk**; megjegyzés: a `Real Estate` tag-hónapjainak 91%-a és a `Financials` 67%-a a ROE > 15% szűrőn amúgy is elbukik.
+
+Az előd-szimbólumok (`config/price_predecessors.csv`: APTV←DLPH, WYND←WYN, ANDV←TSO, AABA←YHOO, BHGE←BHI) a ticker-átnevezés előtti árelőzményt pótolják; a `no_price` 0,17%-ról 0,09%-ra csökkent, az összes marad **7,8%**. Döntés (2026-12-17): a 7,8%-ot elfogadjuk az M1 lefedettségeként, becsült adósság-tageket nem vezetünk be, így a bemeneti adatok becslésmentesek maradnak. Nem kezelt: IR és STI (másik cég használja újra a tickert), valóban új kiváltott cégek (CTVA, VLTO, SOLV, Q, FDXF, SATS).
+
+Az átszervezett holdingtársaságok CIK-felülírásai után (a több-CIK összefésülés az elődök bejelentéseit csak az utód első bejelentése előttről tartja meg; 2026-12-17): `missing_data` 7,6%, a négy kód bármelyike **7,8%** (volt 8,8%). Még mindig az 5%-os határ fölött; a maradék főleg elavult adósság-tagek és hiányzó capex-tagek.
 
 ## Felelősségkizárás
 

@@ -116,7 +116,7 @@ On the first trading day of each year (at the yearly recalibration), using only 
 **1. Exclusion filters**
 
 - at least 252 days of price history,
-- positive trailing-twelve-month (TTM) EPS and free cash flow,
+- positive trailing-twelve-month (TTM) EPS and free cash flow (for the financial and real estate sectors only net income: their cash flow statements carry no usable capital expenditure figure),
 - ROE > 15%,
 - debt/equity < 100% (not applied to the financial sector, where it is not meaningful).
 
@@ -124,8 +124,8 @@ On the first trading day of each year (at the yearly recalibration), using only 
 
 | Component | Weight | Content |
 |---|---|---|
-| Quality | 35% | ROE, FCF margin, indebtedness |
-| Valuation | 30% | trailing P/E, trailing PEG, FCF yield |
+| Quality | 35% | ROE, FCF margin, indebtedness (financial and real estate sectors: no FCF margin) |
+| Valuation | 30% | trailing P/E, trailing PEG, FCF yield (financial and real estate sectors: no FCF yield) |
 | Dividend strength | 35% | the seven filters of lecture 10, below |
 
 **3. Dividend strength**
@@ -135,7 +135,7 @@ On the first trading day of each year (at the yearly recalibration), using only 
 3. The trend of the dividend growth rate (DGR) is not deteriorating.
 4. The yield is 1.5 to 5 times the S&P 500 yield.
 5. Yield + expected growth (the smaller of the 3- and 5-year DGR) is at least 9%.
-6. Payout of FCF below 75% and not rising.
+6. Payout of FCF below 75% and not rising (financial and real estate sectors: payout of net income).
 7. The yield is above the stock's own 5-year average.
 
 Here the filters award points rather than exclude, so a good company paying no dividend can still be selected. One-off special dividends must be filtered out.
