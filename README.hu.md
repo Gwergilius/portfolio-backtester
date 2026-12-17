@@ -2,6 +2,7 @@
 [spec]: specification.hu.md
 [plan-m1]: docs/superpowers/plans/2026-12-03-m1-data-and-universe.hu.md
 [readme-en]: README.md
+[sp500-repo]: https://github.com/fja05680/sp500
 [project-doc]: docs/project-document.hu.md
 
 <!-- Image links -->
@@ -29,6 +30,14 @@ Copy-Item .env.template .env
 ```
 
 A `.env` nem kerül be a verziókezelésbe.
+
+## Adatellenőrzések
+
+Az S&P 500 tagságtörténet ([fja05680/sp500][sp500-repo], "Updated" fájl) szúrópróbája, 2026-12-17:
+
+- A `TSLA` 2020-12-01-jén nincs benne, 2021-01-04-én benne van.
+- Az `FB` (ma `META`) 2018-01-02-án benne van. A tickerek történeti nevek, ezért az átnevezett ticker a régi nevén szerepel.
+- Minden év eleji lista 503-506 tickert tartalmaz (2017-2026).
 
 ## Felelősségkizárás
 

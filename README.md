@@ -2,6 +2,7 @@
 [spec]: specification.md
 [plan-m1]: docs/superpowers/plans/2026-12-03-m1-data-and-universe.md
 [readme-hu]: README.hu.md
+[sp500-repo]: https://github.com/fja05680/sp500
 [project-doc]: docs/project-document.md
 
 <!-- Image links -->
@@ -29,6 +30,14 @@ Copy-Item .env.template .env
 ```
 
 `.env` is git-ignored.
+
+## Data checks
+
+Spot-check of the S&P 500 membership history ([fja05680/sp500][sp500-repo], "Updated" file), 2026-12-17:
+
+- `TSLA` is absent on 2020-12-01 and present on 2021-01-04.
+- `FB` (today `META`) is present on 2018-01-02. Tickers are historical, so the renamed ticker appears under its old name.
+- Each year-start list has 503-506 tickers (2017-2026).
 
 ## Disclaimer
 
