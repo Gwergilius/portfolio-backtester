@@ -19,20 +19,49 @@ class PriceStore:
         cache: DataCache,
         bar_loader: Callable[[str], pd.DataFrame] | None,
         split_loader: Callable[[str], pd.Series] | None,
+        predecessors: dict[str, str] | None = None,
     ) -> None:
-        """Create a store; loaders are only called on a cache miss."""
+        """Create a store; loaders are only called on a cache miss.
+
+        `predecessors` maps a ticker to the earlier symbol of the same company (e.g. after a
+        rename); the earlier symbol's data fills the time before the ticker's own first bar.
+        """
+        self._predecessors = predecessors or {}
         self._cache = cache
         self._bar_loader = bar_loader
         self._split_loader = split_loader
 
     def bars(self, ticker: str) -> pd.DataFrame:
         """Unadjusted daily bars (date index, `BAR_COLUMNS`). Empty data raises `EmptyDataError`."""
-        return self._cache.frame(f"prices/{ticker}", lambda: self._bar_loader(ticker))
+        return self._cache.frame(f"prices/{ticker}", lambda: self._stitched_bars(ticker))
+
+    def _stitched_bars(self, ticker: str) -> pd.DataFrame:
+        """Own bars, preceded by the predecessor symbol's bars from before the first own bar."""
+        old = self._predecessors.get(ticker)
+        if old is None:
+            return self._bar_loader(ticker)
+        try:
+            own = self._bar_loader(ticker)
+        except Exception:
+            own = pd.DataFrame(columns=BAR_COLUMNS)
+        earlier = self._bar_loader(old)
+        if own.empty:
+            return earlier
+        return pd.concat([earlier[earlier.index < own.index.min()], own])
 
     def splits(self, ticker: str) -> pd.Series:
         """Split ratios `new/old` indexed by ex-date; empty when the ticker never split."""
         def load() -> dict:
             series = self._split_loader(ticker)
+            old = self._predecessors.get(ticker)
+            if old is not None:
+                try:
+                    own_bars = self._bar_loader(ticker)
+                except Exception:
+                    own_bars = pd.DataFrame()
+                first_bar = own_bars.index.min() if not own_bars.empty else pd.Timestamp.max
+                earlier = self._split_loader(old)
+                series = pd.concat([earlier[earlier.index < first_bar], series]).sort_index()
             return {"splits": [[ts.strftime("%Y-%m-%d"), float(r)] for ts, r in series.items()]}
 
         rows = self._cache.json(f"splits/{ticker}", load)["splits"]
@@ -83,3 +112,9 @@ def alpaca_loaders(key: str, secret: str, start: date, end: date):
         return pd.Series(rows, dtype=float).sort_index()
 
     return bar_loader, split_loader
+
+
+def load_price_predecessors(path) -> dict[str, str]:
+    """Read a `ticker,predecessor,note` CSV into a ticker -> earlier-symbol mapping."""
+    frame = pd.read_csv(path, dtype=str)
+    return dict(zip(frame["ticker"].str.strip(), frame["predecessor"].str.strip()))

@@ -13,7 +13,7 @@ from backtester.cache import DataCache
 from backtester.data.dividends import DividendStore, alpaca_dividend_loader, yfinance_dividend_loader
 from backtester.data.edgar import EdgarClient, load_cik_overrides
 from backtester.data.membership import download_membership
-from backtester.data.prices import PriceStore, alpaca_loaders
+from backtester.data.prices import PriceStore, alpaca_loaders, load_price_predecessors
 from backtester.fundamentals import trim_facts
 from backtester.retry import with_retries
 from backtester.settings import Settings, load_settings
@@ -22,6 +22,7 @@ from backtester.universe import Providers, build_month
 REASONS = ["no_cik", "no_price", "stale_price", "missing_data"]
 DEFAULT_CONFIG = Path("config/default.yaml")
 OVERRIDES = Path("config/cik_overrides.csv")
+PREDECESSORS = Path("config/price_predecessors.csv")
 
 
 def _month(text: str) -> pd.Period:
@@ -53,7 +54,10 @@ def real_providers(settings: Settings) -> Providers:
     )
     return Providers(
         membership=download_membership(cache),
-        prices=PriceStore(cache, with_retries(bar_loader), split_loader),
+        prices=PriceStore(
+            cache, with_retries(bar_loader), split_loader,
+            predecessors=load_price_predecessors(PREDECESSORS) if PREDECESSORS.is_file() else {},
+        ),
         dividends=DividendStore(cache, with_retries(yfinance_dividend_loader), fallback=with_retries(fallback)),
         edgar=EdgarClient(cache, os.environ["SEC_USER_AGENT"], trim=trim_facts),
         cik_overrides=load_cik_overrides(OVERRIDES) if OVERRIDES.is_file() else {},
