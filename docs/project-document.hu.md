@@ -9,7 +9,8 @@
 [hw10]: ../homework/lecture-10/README.hu.md
 [hw10-report]: ../homework/lecture-10/report.hu.pdf
 [hw10-config]: ../config/lecture10.yaml
-[partner]: ../../Partner-portfolio.pdf
+[partner]: ../data/partner_reference_holdings.csv
+[partner-summary]: ../data/partner_reference_summary.csv
 
 <!-- Image links -->
 
@@ -162,7 +163,7 @@ Vizsgára a specifikáció szerint M1–M3 és az M4-ből legalább egy stratég
 
 ## 10. Finomítások (2026-12-17)
 
-A megrendelői kör finomításai és a [Partner-portfolio.pdf][partner] alapján. A specifikációt a 10.6 döntései alapján átírtam (2026-12-17); a 10.3 az eredeti ellentmondásokat mutatja.
+A megrendelői kör finomításai és a partner riportja ([tartott papírok][partner], [összesítő][partner-summary]) alapján. A specifikációt a 10.6 döntései alapján átírtam (2026-12-17); a 10.3 az eredeti ellentmondásokat mutatja.
 
 ### 10.1 A finomítások (a sorszámozás az eredeti: a 3. pont nincs, a 6. az 5. előtt áll)
 
@@ -180,7 +181,7 @@ A megrendelői kör finomításai és a [Partner-portfolio.pdf][partner] alapjá
 - **Egy pillanatfelvétel, nem egy éves lefutás:** 2026-12-15-i záróárakkal 20 pozíció (köztük egy Nasdaq-100 ETF és egy S&P tech ETF), értékpapírok 13 430,88 €, készpénz 8,20 €, összvagyon 13 439,08 €. Az év eleji összvagyon 13 581,96 €, a különbség -1,05%.
 - **Ez nem hozam**, mert a szerződés rendszeres megtakarítás (kezdete 2025-11-06): az év közbeni befizetések nem látszanak. A riportból tehát a hozam nem számolható.
 - **A súlyok közel egyenlők:** 2,4% (Netflix) és 8,5% (ETF) között, vagyis nagyjából 1/N jellegű, erősen technológiai és amerikai.
-- **Személyes adat:** a PDF egy magánszemély nevét és címét tartalmazza. Ezeket a dokumentumokba nem másolom, és a repóba sem érdemes bemásolni a PDF-et.
+- **Személyes adat:** az eredeti PDF egy magánszemély nevét és címét tartalmazza. Ezért a repóba csak a személyes adatoktól mentes CSV-k kerültek (`data/partner_reference_*.csv`), a PDF nem.
 
 **Javasolt módszer a hozzávetőleges összevetéshez (R1):** a riport 20 papírját a mai súlyaikkal fix portfólióként játszuk vissza ugyanarra az időszakra, ugyanazzal az 1 M Ft + havi 100 000 Ft befizetési ütemmel és költségmodellel. Így a három portfólió és a DKJ azonos feltételekkel hasonlítható. A partner tényleges hozama ettől eltérhet, ezt ki kell mondani. Ha megvan a tényleges tranzakciós lista (vételek dátuma és összege), az R1 pontosítható.
 

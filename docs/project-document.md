@@ -7,7 +7,8 @@
 [hw9-config]: ../config/lecture09.yaml
 [hw10-report]: ../homework/lecture-10/report.pdf
 [hw10-config]: ../config/lecture10.yaml
-[partner]: ../../Partner-portfolio.pdf
+[partner]: ../data/partner_reference_holdings.csv
+[partner-summary]: ../data/partner_reference_summary.csv
 
 <!-- Image links -->
 
@@ -160,7 +161,7 @@ For the exam, the specification calls M1–M3 plus at least one M4 strategy suff
 
 ## 10. Refinements (2026-12-17)
 
-Based on the client's refinements and the partner statement ([Partner-portfolio.pdf][partner]). The specification was rewritten on the decisions in 10.6 (2026-12-17); 10.3 shows the original conflicts.
+Based on the client's refinements and the partner statement ([holdings][partner], [summary][partner-summary]). The specification was rewritten on the decisions in 10.6 (2026-12-17); 10.3 shows the original conflicts.
 
 ### 10.1 The refinements (numbering as given: there is no point 3, and 6 comes before 5)
 
@@ -178,7 +179,7 @@ Based on the client's refinements and the partner statement ([Partner-portfolio.
 - **A snapshot, not a one-year run:** 20 positions at closing prices of 2026-12-15 (including a Nasdaq-100 ETF and an S&P tech ETF), securities EUR 13,430.88, cash EUR 8.20, total EUR 13,439.08. Total at the start of the year was EUR 13,581.96, a difference of -1.05%.
 - **This is not a return**, because the contract is a regular savings plan (started 2025-11-06): deposits made during the year are not visible. The return cannot be computed from the statement.
 - **Weights are near equal:** from 2.4% (Netflix) to 8.5% (the ETF), roughly 1/N-like, heavily US and technology.
-- **Personal data:** the PDF contains a private person's name and address. I do not copy them into the documents, and the PDF should not be copied into the repository either.
+- **Personal data:** the original PDF contains a private person's name and address. Only personal-data-free CSV files went into the repository (`data/partner_reference_*.csv`), not the PDF.
 
 **Proposed method for the approximate comparison (R1):** replay the statement's 20 holdings at their current weights as a fixed portfolio over the same period, with the same HUF 1 M + HUF 100,000 monthly schedule and cost model. This compares the three portfolios and the T-bill under identical conditions. The partner's actual return may differ, and this must be stated. If the real transaction list (purchase dates and amounts) is available, R1 can be made exact.
 

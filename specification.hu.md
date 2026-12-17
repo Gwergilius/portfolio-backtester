@@ -10,6 +10,8 @@
 [fred-tbill]: https://fred.stlouisfed.org/series/DTB3
 
 [spec-en]: specification.md
+[partner-holdings]: data/partner_reference_holdings.csv
+[partner-summary]: data/partner_reference_summary.csv
 
 <!-- Image links -->
 
@@ -217,11 +219,11 @@ A B3 ugyanúgy törtrészvénnyel és ugyanazzal a költségmodellel számol, mi
 
 ### R1: partner referencia-portfólió
 
-- **Forrás:** a partner bankjának értékpapír-kimutatása (2026-12-15-i záróárak). 20 pozíció, közel egyenlő súlyokkal (2,4–8,5%), erősen amerikai és technológiai.
+- **Forrás:** a partner bankjának értékpapír-kimutatása (2026-12-15-i záróárak), személyes adatok nélkül CSV-be átvezetve: [tartott papírok][partner-holdings] és [összesítő][partner-summary]. 20 pozíció, közel egyenlő súlyokkal (2,4–8,5%), erősen amerikai és technológiai.
 - **Eredmény:** év eleji összvagyon 13 581,96 €, a kimutatás napján 13 439,08 €, **-1,05%**, EUR-ban. Évközben nem volt befizetés, a kezdeti összeg az egész évben „dolgozott".
 - **Összehasonlítás:** a P1-A (induló 1 M Ft, befizetés nélkül) futás ugyanazon időszakra, EUR-ban mérve. A havi befizetéses P1 hozamát idősúlyozott hozammal (TWR) vetjük össze, amely a befizetéstől független.
 - **Korlátok:** a kimutatás csak két időpontot ad, ezért csak az összhozam hasonlítható, volatilitás és visszaesés nem. A partner költségei, adói és osztalékai ismeretlenek; az „év eleje" nap a kimutatásból nem azonosítható pontosan (feltételezzük: 2025 utolsó kereskedési napja), a mi futásunk 2026 első kereskedési napján indul. Közelítésként a riport 20 papírját a záró súlyokkal fix portfólióként visszajátszva (R1-közelítés) kockázati mutatók is számolhatók; ezt a jelentésben jelölni kell.
-- **Magánadat:** a kimutatás egy magánszemély adatait tartalmazza, ezért a PDF nem kerül a repóba, a dokumentumok pedig csak a papírok listáját és az összegeket használják.
+- **Magánadat:** az eredeti kimutatás egy magánszemély adatait tartalmazza, ezért a PDF nem kerül a repóba. A két CSV csak a papírokat, mennyiségeket, árakat és összegeket tartalmazza (név, cím, számlaszám nélkül); a ticker-oszlop kézzel megadott, `ticker_verified = no` jelzéssel, használat előtt ellenőrizendő. A `tests/test_partner_reference.py` az adatok belső egyezését ellenőrzi.
 
 ## 7. Backtest-módszertan
 

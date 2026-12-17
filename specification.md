@@ -9,6 +9,8 @@
 [akk]: https://www.akk.hu/
 [fred-tbill]: https://fred.stlouisfed.org/series/DTB3
 [spec-hu]: specification.hu.md
+[partner-holdings]: data/partner_reference_holdings.csv
+[partner-summary]: data/partner_reference_summary.csv
 
 <!-- Image links -->
 
@@ -218,11 +220,11 @@ B3 uses fractional shares and the same cost model as the strategies. B1 carries 
 
 ### R1: partner reference portfolio
 
-- **Source:** the partner's bank securities statement (closing prices of 2026-12-15). 20 positions with near-equal weights (2.4–8.5%), heavily US and technology.
+- **Source:** the partner's bank securities statement (closing prices of 2026-12-15), transcribed without personal data into CSV: [holdings][partner-holdings] and [summary][partner-summary]. 20 positions with near-equal weights (2.4–8.5%), heavily US and technology.
 - **Result:** total value at the start of the year EUR 13,581.96, on the statement date EUR 13,439.08, **-1.05%**, in EUR. There were no deposits during the year; the initial amount "worked" all year.
 - **Comparison:** the P1-A run (HUF 1 M initial, no deposits) over the same period, measured in EUR. The return of P1 with monthly deposits is compared by time-weighted return (TWR), which is independent of deposits.
 - **Limits:** the statement gives only two points in time, so only total return is comparable, not volatility or drawdown. The partner's costs, taxes and dividends are unknown; the "start of year" day cannot be identified exactly from the statement (assumed: last trading day of 2025), while our run starts on the first trading day of 2026. As an approximation, replaying the statement's 20 stocks at their closing weights as a fixed portfolio (R1 approximation) gives risk metrics; the report must label this.
-- **Private data:** the statement holds a private person's details, so the PDF does not go into the repository and the documents use only the list of holdings and the totals.
+- **Private data:** the original statement holds a private person's details, so the PDF does not go into the repository. The two CSV files hold only securities, quantities, prices and totals (no name, address or account number); the ticker column is hand-entered, marked `ticker_verified = no`, and must be checked before use. `tests/test_partner_reference.py` checks the data for internal consistency.
 
 ## 7. Backtest method
 

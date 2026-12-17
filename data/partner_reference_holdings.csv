@@ -1,0 +1,21 @@
+isin,name,ticker,ticker_verified,instrument,quantity,unit_price,price_currency,value_eur
+IE00B4BNMY34,Accenture PLC,ACN,no,stock,3,227.78,USD,634.90
+US02079K3059,Alphabet Inc.,GOOGL,no,stock,3,262.57,USD,731.87
+US0231351067,Amazon.com Inc.,AMZN,no,stock,3,250.87,USD,699.26
+US0378331005,Apple,AAPL,no,stock,3,327.68,USD,913.35
+US0530151036,Automatic Data Processing,ADP,no,stock,3,300.71,USD,838.18
+IL0010824113,Check Point Software Technologies Ltd,CHKP,no,stock,5,168.75,USD,783.94
+US22266T1097,Coupang Inc.,CPNG,no,stock,46,17.39,USD,743.23
+IE0032077012,Nasdaq-100 ETF (PowerShares / Invesco),,no,etf,1.92,591.20,EUR,1135.10
+US3377381088,Fiserv Inc.,FI,no,stock,14,46.82,USD,609.01
+US48581R2058,Kaspi.kz (ADR / GDR Reg.S),KSPI,no,stock,8,83.40,USD,619.90
+US30303M1027,Meta Platforms,META,no,stock,1,657.72,USD,611.09
+US5949181045,Microsoft,MSFT,no,stock,1,422.28,USD,392.34
+US64110L1061,Netflix Inc.,NFLX,no,stock,6,58.57,USD,326.51
+US68389X1054,Oracle,ORCL,no,stock,4,108.32,USD,402.56
+DE0007164600,SAP,SAP,no,stock,3,183.58,EUR,550.74
+US81141R1005,Sea Ltd Cl.A (ADR),SE,no,stock,7,73.23,USD,476.27
+US4642872919,S&P Global Information Technology (iShares),,no,etf,5.51,111.17,USD,569.12
+US2546871060,The Walt Disney Co.,DIS,no,stock,7,129.72,USD,843.67
+NL0015000IY2,Universal Music Group N.V.,UMG,no,stock,44,17.61,EUR,774.84
+US92826C8394,Visa,V,no,stock,2,417.06,USD,774.99
