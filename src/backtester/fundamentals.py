@@ -14,6 +14,14 @@ CAPEX = ["PaymentsToAcquirePropertyPlantAndEquipment", "PaymentsToAcquireProduct
 DIVIDENDS_PAID = ["PaymentsOfDividendsCommonStock", "PaymentsOfDividends"]
 EQUITY = ["StockholdersEquity", "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"]
 
+_DEBT = ["LongTermDebtNoncurrent", "LongTermDebt", "LongTermDebtCurrent", "ShortTermBorrowings"]
+_SHARES = ["WeightedAverageNumberOfDilutedSharesOutstanding"]
+_USED = {
+    "us-gaap": set(NET_INCOME + REVENUE + OPERATING_CASH_FLOW + CAPEX + DIVIDENDS_PAID + EQUITY + _DEBT + _SHARES),
+    "dei": {"EntityCommonStockSharesOutstanding"},
+}
+_KEPT_FIELDS = ("start", "end", "val", "filed")
+
 _STALE_DAYS = 456  # about 15 months
 
 Period = tuple[date, date]
@@ -34,6 +42,20 @@ class Fundamentals:
     earnings_growth: float | None
     fcf_by_year: dict[int, float] = field(default_factory=dict)
     dividends_paid_by_year: dict[int, float] = field(default_factory=dict)
+
+
+def trim_facts(facts: dict) -> dict:
+    """Keep only the concepts and fields `snapshot` reads, so cached company facts stay small."""
+    out: dict = {}
+    for taxonomy, wanted in _USED.items():
+        concepts = facts.get("facts", {}).get(taxonomy, {})
+        for concept in wanted & concepts.keys():
+            units = {
+                unit: [{k: e[k] for k in _KEPT_FIELDS if k in e} for e in entries]
+                for unit, entries in concepts[concept].get("units", {}).items()
+            }
+            out.setdefault(taxonomy, {})[concept] = {"units": units}
+    return {"facts": out}
 
 
 def _entries(facts: dict, concept: str, as_of: date, taxonomy: str = "us-gaap") -> list[dict]:

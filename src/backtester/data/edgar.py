@@ -56,9 +56,13 @@ class EdgarClient:
     """Cached, rate-limited access to the SEC EDGAR JSON endpoints."""
 
     def __init__(
-        self, cache: DataCache, user_agent: str, session=None, min_interval: float = 0.125
+        self, cache: DataCache, user_agent: str, session=None, min_interval: float = 0.125, trim=None
     ) -> None:
-        """Create a client; `min_interval` seconds between requests keeps it below 8 per second."""
+        """Create a client; `min_interval` seconds between requests keeps it below 8 per second.
+
+        `trim`, if given, shrinks each company-facts document before it is cached.
+        """
+        self._trim = trim
         self._cache = cache
         self._headers = {"User-Agent": user_agent}
         self._session = session or requests.Session()
@@ -84,8 +88,12 @@ class EdgarClient:
         return self._cache.json("edgar/company_tickers", load)
 
     def company_facts(self, cik: int) -> dict:
-        """All XBRL facts of a company."""
-        return self._cache.json(f"edgar/facts/{cik}", lambda: self._get(FACTS_URL.format(cik=cik)))
+        """All XBRL facts of a company (trimmed if the client was given `trim`)."""
+        def load() -> dict:
+            facts = self._get(FACTS_URL.format(cik=cik))
+            return self._trim(facts) if self._trim else facts
+
+        return self._cache.json(f"edgar/facts/{cik}", load)
 
     def sic(self, cik: int) -> int:
         """SIC code of a company, from its submissions document."""

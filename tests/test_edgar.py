@@ -66,3 +66,10 @@ def test_ticker_map_and_sic(tmp_path):
     assert client.ticker_map() == {"BRK-B": 1067983}
     client = EdgarClient(DataCache(tmp_path), "ua", session=FakeSession({"sic": "6021", "name": "x"}), min_interval=0)
     assert client.sic(1) == 6021
+
+
+def test_company_facts_can_be_trimmed_before_caching(tmp_path):
+    session = FakeSession({"facts": {"x": 1}, "big": "payload"})
+    client = EdgarClient(DataCache(tmp_path), "ua", session=session, min_interval=0, trim=lambda d: {"facts": d["facts"]})
+    assert client.company_facts(5) == {"facts": {"x": 1}}
+    assert EdgarClient(DataCache(tmp_path), "ua", session=FakeSession({}), min_interval=0).company_facts(5) == {"facts": {"x": 1}}

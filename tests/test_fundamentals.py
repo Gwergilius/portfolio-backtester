@@ -128,3 +128,22 @@ def test_earnings_growth_is_three_year_cagr():
 def test_earnings_growth_none_when_an_end_is_not_positive():
     entries = [fact("2017-01-01", "2017-12-31", -5, "2018-02-01"), fact("2020-01-01", "2020-12-31", 80, "2021-02-01")]
     assert snapshot(facts_with("NetIncomeLoss", entries), date(2021, 3, 1)).earnings_growth is None
+
+
+def test_trim_facts_keeps_only_used_concepts_and_fields():
+    from backtester.fundamentals import trim_facts
+
+    raw = {"cik": 1, "facts": {
+        "us-gaap": {
+            "NetIncomeLoss": {"label": "x", "units": {"USD": [{"start": "2019-01-01", "end": "2019-12-31", "val": 1,
+                                                                  "filed": "2020-02-01", "form": "10-K", "accn": "a"}]}},
+            "Goodwill": {"units": {"USD": [{"end": "2019-12-31", "val": 5, "filed": "2020-02-01"}]}},
+        },
+        "dei": {"EntityCommonStockSharesOutstanding": {"units": {"shares": [{"end": "2020-01-31", "val": 9, "filed": "2020-02-01"}]}}},
+    }}
+    trimmed = trim_facts(raw)
+    assert set(trimmed["facts"]["us-gaap"]) == {"NetIncomeLoss"}
+    assert trimmed["facts"]["us-gaap"]["NetIncomeLoss"]["units"]["USD"] == [
+        {"start": "2019-01-01", "end": "2019-12-31", "val": 1, "filed": "2020-02-01"}]
+    assert snapshot(trimmed, date(2020, 3, 1)).net_income_ttm == 1
+    assert snapshot(trimmed, date(2020, 3, 1)).shares == 9
