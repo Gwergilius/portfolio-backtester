@@ -8,6 +8,7 @@ from pathlib import Path
 import requests
 
 from backtester.cache import DataCache
+from backtester.retry import with_retries
 
 TICKERS_URL = "https://www.sec.gov/files/company_tickers.json"
 FACTS_URL = "https://data.sec.gov/api/xbrl/companyfacts/CIK{cik:010d}.json"
@@ -56,13 +57,15 @@ class EdgarClient:
     """Cached, rate-limited access to the SEC EDGAR JSON endpoints."""
 
     def __init__(
-        self, cache: DataCache, user_agent: str, session=None, min_interval: float = 0.125, trim=None
+        self, cache: DataCache, user_agent: str, session=None, min_interval: float = 0.125, trim=None,
+        retry_delay: float = 2.0,
     ) -> None:
         """Create a client; `min_interval` seconds between requests keeps it below 8 per second.
 
         `trim`, if given, shrinks each company-facts document before it is cached.
         """
         self._trim = trim
+        self._retry_delay = retry_delay
         self._cache = cache
         self._headers = {"User-Agent": user_agent}
         self._session = session or requests.Session()
@@ -71,13 +74,16 @@ class EdgarClient:
 
     def _get(self, url: str):
         """GET a JSON document, honouring the request rate limit."""
-        wait = self._last + self._min_interval - time.monotonic()
-        if wait > 0:
-            time.sleep(wait)
-        self._last = time.monotonic()
-        response = self._session.get(url, headers=self._headers, timeout=60)
-        response.raise_for_status()
-        return response.json()
+        def fetch():
+            wait = self._last + self._min_interval - time.monotonic()
+            if wait > 0:
+                time.sleep(wait)
+            self._last = time.monotonic()
+            response = self._session.get(url, headers=self._headers, timeout=60)
+            response.raise_for_status()
+            return response.json()
+
+        return with_retries(fetch, base_delay=self._retry_delay)()
 
     def ticker_map(self) -> dict[str, int]:
         """Current SEC ticker-to-CIK mapping (SEC notation, e.g. `BRK-B`)."""

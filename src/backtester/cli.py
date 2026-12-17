@@ -15,6 +15,7 @@ from backtester.data.edgar import EdgarClient, load_cik_overrides
 from backtester.data.membership import download_membership
 from backtester.data.prices import PriceStore, alpaca_loaders
 from backtester.fundamentals import trim_facts
+from backtester.retry import with_retries
 from backtester.settings import Settings, load_settings
 from backtester.universe import Providers, build_month
 
@@ -48,8 +49,8 @@ def real_providers(settings: Settings) -> Providers:
     )
     return Providers(
         membership=download_membership(cache),
-        prices=PriceStore(cache, bar_loader, split_loader),
-        dividends=DividendStore(cache, yfinance_dividend_loader),
+        prices=PriceStore(cache, with_retries(bar_loader), with_retries(split_loader)),
+        dividends=DividendStore(cache, with_retries(yfinance_dividend_loader)),
         edgar=EdgarClient(cache, os.environ["SEC_USER_AGENT"], trim=trim_facts),
         cik_overrides=load_cik_overrides(OVERRIDES) if OVERRIDES.is_file() else {},
     )
