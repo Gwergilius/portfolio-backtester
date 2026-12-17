@@ -122,3 +122,10 @@ def test_merge_with_an_empty_primary_keeps_every_predecessor_entry():
 def test_merge_of_a_single_document_is_that_document():
     only = {"facts": {"dei": {"X": {"units": {"shares": [{"end": "2020-01-01", "val": 1, "filed": "2020-02-01"}]}}}}}
     assert merge_company_facts([only]) == only
+
+
+def test_company_without_a_sic_code_counts_as_empty_data(tmp_path):
+    from backtester.cache import EmptyDataError
+    client = EdgarClient(DataCache(tmp_path), "ua", session=FakeSession({"sic": "", "name": "Altaba"}), min_interval=0)
+    with pytest.raises(EmptyDataError):
+        client.sic(1011006)

@@ -7,7 +7,7 @@ from pathlib import Path
 
 import requests
 
-from backtester.cache import DataCache
+from backtester.cache import DataCache, EmptyDataError
 from backtester.retry import with_retries
 
 TICKERS_URL = "https://www.sec.gov/files/company_tickers.json"
@@ -159,6 +159,9 @@ class EdgarClient:
     def sic(self, cik: int) -> int:
         """SIC code of a company, from its submissions document."""
         def load() -> dict:
-            return {"sic": int(self._get(SUBMISSIONS_URL.format(cik=cik))["sic"])}
+            code = self._get(SUBMISSIONS_URL.format(cik=cik)).get("sic")
+            if code in (None, ""):
+                raise EmptyDataError(f"CIK {cik} has no SIC code")
+            return {"sic": int(code)}
 
         return int(self._cache.json(f"edgar/sic/{cik}", load)["sic"])
