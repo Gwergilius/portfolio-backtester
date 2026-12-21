@@ -113,8 +113,8 @@ Prototype result (10 hand-picked stocks, 2016–2026, monthly HUF 100,000, XTB-l
 
 | # | Content | Status |
 |---|---|---|
-| M1 | Data and point-in-time universe | plan ready ([plan][plan-m1]), **execution not started**, execution method not yet decided |
-| M2 | Simulator, S1, benchmarks, metrics | the prototype's simulator and metrics are a forerunner but not yet tied to the universe |
+| M1 | Data and point-in-time universe | **done** (merged, PR #1); results in the README |
+| M2 | Simulator, S1, benchmarks, metrics | **done** on branch `feature/m2-simulator` (not yet merged): P1, P0, P1-D, B1–B3 and R1 on the M1 universe; results in the README |
 | M3 | S2–S4, experiments, report | not started |
 | M4 | S5, S6, S7 | not started |
 | M5 | Live mode (signal, Alpaca paper) | not started |

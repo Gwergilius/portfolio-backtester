@@ -1,6 +1,7 @@
 <!-- Hyperlinks -->
 [spec]: specification.hu.md
 [plan-m1]: docs/superpowers/plans/2026-12-03-m1-data-and-universe.hu.md
+[plan-m2]: docs/superpowers/plans/2026-12-21-m2-simulator-and-benchmarks.hu.md
 [readme-en]: README.md
 [sp500-repo]: https://github.com/fja05680/sp500
 [project-doc]: docs/project-document.hu.md
@@ -13,13 +14,14 @@
 
 Havi befektetési stratégiákat hasonlít össze amerikai részvények időpont szerinti univerzumán, állampapírokhoz és egy indexkövető ETF-hez mérve, a magyar tartós befektetési számla (TBSZ) költségeivel és adóival.
 
-**Állapot:** a 9. alkalom házi feladatának backtestje elkészült ([házi feladat](homework/lecture-09/README.hu.md)), és a 10. alkalom osztalékszűrője is ([házi feladat](homework/lecture-10/README.hu.md)); az M1 univerzum terv szinten van.
+**Állapot:** a 9. alkalom házi feladatának backtestje elkészült ([házi feladat](homework/lecture-09/README.hu.md)), és a 10. alkalom osztalékszűrője is ([házi feladat](homework/lecture-10/README.hu.md)); az M1 univerzum, valamint az M2 szimulátor, benchmarkok és mutatók elkészültek (eredmények lent).
 
 ## Dokumentumok
 
 - [Projektdokumentum (állapot, ütemezés)][project-doc]
 - [Projektspecifikáció][spec]
 - [M1 megvalósítási terv: adatok és univerzum][plan-m1]
+- [M2 megvalósítási terv: szimulátor, benchmarkok, mutatók][plan-m2]
 
 ## Beállítás
 
@@ -93,6 +95,51 @@ Lefedettség azután, hogy a `Financials` és `Real Estate` szektor szabad cash 
 Az előd-szimbólumok (`config/price_predecessors.csv`: APTV←DLPH, WYND←WYN, ANDV←TSO, AABA←YHOO, BHGE←BHI) a ticker-átnevezés előtti árelőzményt pótolják; a `no_price` 0,17%-ról 0,09%-ra csökkent, az összes marad **7,8%**. Döntés (2026-12-17): a 7,8%-ot elfogadjuk az M1 lefedettségeként, becsült adósság-tageket nem vezetünk be, így a bemeneti adatok becslésmentesek maradnak. Nem kezelt: IR és STI (másik cég használja újra a tickert), valóban új kiváltott cégek (CTVA, VLTO, SOLV, Q, FDXF, SATS).
 
 Az átszervezett holdingtársaságok CIK-felülírásai után (a több-CIK összefésülés az elődök bejelentéseit csak az utód első bejelentése előttről tartja meg; 2026-12-17): `missing_data` 7,6%, a négy kód bármelyike **7,8%** (volt 8,8%). Még mindig az 5%-os határ fölött; a maradék főleg elavult adósság-tagek és hiányzó capex-tagek.
+
+## M2 eredmények: szimulátor, benchmarkok, mutatók
+
+Parancs (kell hozzá a `.env`, az M1 univerzumfájlok az `output/full` mappában és a gyorsítótárazott adat):
+
+```powershell
+python -m backtester.cli backtest --universe output/full --period test --out output/m2
+python -m backtester.cli backtest --universe output/full --period heldout --out output/m2
+```
+
+Futtatva 2026-12-21-én. Minden futás 1 000 000 Ft-tal indul, **havi befizetés nélkül** (a specifikáció alapértéke, hogy a befizetések ne torzítsák a hozamokat); a `-D` oszlopok havi 100 000 Ft-ot adnak hozzá. A súlyok 1/N a 15%-os korláttal (a súlyozási módszerek az M3-ban jönnek). A teljes táblák, minden futás megbízásai és a figyelmeztetések az `output/m2` mappába kerülnek (git figyelmen kívül hagyja). A számítás EUR-ban történik, a táblázat HUF-ot mutat.
+
+**Tesztévek 2020-01-02 – 2025-12-31** (hozam = idősúlyozott, XIRR = pénzsúlyozott, évesítve):
+
+| | P1 (10% stop) | P0 (stop nélkül) | B1 DKJ | B2 USD kincstárjegy | B3 SPY |
+|---|---:|---:|---:|---:|---:|
+| Végérték, Ft | 1 525 686 | 1 998 166 | 1 325 668 | 1 314 496 | 2 277 993 |
+| XIRR | 4,59% | 9,40% | 2,17% | 2,02% | 11,81% |
+| Összhozam | 30,88% | 71,40% | 13,72% | 12,76% | 95,41% |
+| Legnagyobb visszaesés | -27,19% | -33,07% | -21,46% | -13,58% | -33,41% |
+| Átlagos készpénzarány | 16,01% | 0,87% | 0% | 0% | 0,11% |
+| Díjak, EUR (jutalék, váltás, TBSZ) | 557,60 | 429,78 | 0 | 0 | 396,85 |
+
+Havi 100 000 Ft-tal (összes befizetés 8,1 M Ft): P1-D 9 862 847, B1-D 10 001 240, B2-D 9 028 713, B3-D 13 486 306 (végérték, Ft); XIRR 4,61%, 5,01%, 2,07%, 13,63%.
+
+**Held-out év 2026-01-02 – 2026-12-15** (egy év, egy piaci rezsim: példa, nem bizonyíték):
+
+| | P1 | P0 | B1 | B2 | B3 | R1 visszajátszás |
+|---|---:|---:|---:|---:|---:|---:|
+| Végérték, Ft | 1 031 046 | 1 007 881 | 1 057 073 | 1 083 373 | 1 037 666 | 998 027 |
+| XIRR | 7,89% | 5,33% | 10,77% | 13,67% | 8,62% | 4,25% |
+| Összhozam | 7,46% | 5,05% | 10,18% | 12,92% | 8,15% | 4,02% |
+| Legnagyobb visszaesés | -5,72% | -7,21% | -5,10% | -3,29% | -9,97% | -18,86% |
+
+A partner kimutatásának tényleges eredménye -1,05% (EUR, ugyanaz az év). Az R1 oszlop a kimutatás papírjait játssza vissza fix portfólióként a mi költségeinkkel és osztalékainkkal, ezért csak az összhozam összevethető, és a tényleges értéktől való eltérés várt.
+
+Mit mondanak az első számok, és mit nem:
+
+- A 10%-os trailing stop hozamot vitt a tesztévekben (P1 +30,9% a P0 +71,4%-ával szemben): 747 ügylet 91 helyett, és átlagosan a pénz 16%-a állt. A visszaesést csak -33%-ról -27%-ra csökkentette. Egyik sem verte a SPY-t.
+- A TBSZ havidíj (2000 Ft) nagy egy 1 M Ft-os számlához képest: hat év alatt kb. 397 EUR csak a B3-nál (a B1 és B2 nem visel díjat).
+- Átnézésig ideiglenes: a 0,05%-os csúszás a terv feltevése; az R1 ticker-megfeleltetés (`config/partner_reference_tickers.csv`, ETF-helyettesítőkkel) vázlat, amelyet a felhasználónak kell ellenőriznie; az 1/N súlyok az M3 súlyozási módszerei helyett állnak; az M1 univerzum ismert lefedettségi hiányokkal bír (lásd fent az adatellenőrzéseket).
+- A specifikációtól eltérő adatforrások: az itt kiszolgált EKB-fájl 2010-ben véget ért, ezért az EUR/USD és EUR/HUF a Yahoo-tól jön; a FRED letöltését elutasította, ezért a 3 havi kincstárjegy-ráta a Yahoo `^IRX`-ből jön; a B1 az ÁKK referenciahozam helyett az MNB hozamfájlt használja. A gyorsítótárazott árak és osztalékok a held-out futáshoz 2026-12-15-ig frissültek (41 ticker); a splitek nem.
+- Figyelmeztetések: a futások nem adtak figyelmeztetést (a `warnings_*.txt` üres).
+
+M2 átvétel (specifikáció 11. fejezet): a kézzel számolt példa egyezik (`tests/test_sim_engine_core.py`), a stop és az újrasúlyozás tesztelt (`tests/test_sim_engine_stop.py`, `tests/test_sim_engine_portfolio.py`), a P1 és a benchmarkok egy táblázatban, azonos mutatókkal szerepelnek.
 
 ## Felelősségkizárás
 
