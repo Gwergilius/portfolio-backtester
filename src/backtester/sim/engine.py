@@ -63,6 +63,7 @@ class _State:
     targets: dict[str, float] = field(default_factory=dict)
     sector_of: dict[str, str] = field(default_factory=dict)
     stopped: set[str] = field(default_factory=set)  # sold by the stop, to be bought back on a decision day
+    missing: dict[str, int] = field(default_factory=dict)  # consecutive days without a bar, per held ticker
 
 
 def run_backtest(
@@ -102,6 +103,7 @@ class _Engine:
         self.state = _State()
         self.costs = _Costs()
         self.dividend_tax_eur = 0.0
+        self.month_commission_huf = 0.0
         self.orders: list[dict] = []
         self.trades: list[dict] = []
         self.warnings: list[str] = []
@@ -112,8 +114,14 @@ class _Engine:
         value, flows, cash = np.zeros(count), np.zeros(count), np.zeros(count)
         for i in range(count):
             self._dividends(i)
+            if self._is_month_start(i):
+                self._pay_month_fee(i)
+                self.month_commission_huf = 0.0
             self._fill(i)
+            if i == count - 1:
+                self._pay_month_fee(i)  # the last month's fee, charged on the final day
             flows[i] = self._deposit(i)
+            self._delistings(i)
             value[i], cash[i] = self._mark(i)
             self._stops(i)
             if self._is_decision_day(i):
@@ -134,6 +142,9 @@ class _Engine:
 
     def _is_decision_day(self, i: int) -> bool:
         return i == 0 or self.months[i] != self.months[i - 1]
+
+    def _is_month_start(self, i: int) -> bool:
+        return i > 0 and self.months[i] != self.months[i - 1]
 
     # ------------------------------------------------------------------ daily steps
     def _dividends(self, i: int) -> None:
@@ -172,7 +183,10 @@ class _Engine:
             self._execute(order, i)
 
     def _execute(self, order: _Order, i: int) -> None:
-        ticker, day, opening = order.ticker, self.days[i], self.open[order.ticker][i]
+        ticker, opening = order.ticker, self.open[order.ticker][i]
+        if np.isnan(opening):
+            self.warnings.append(f"{self.days[i].date()}: {ticker} has no price, {order.reason} order skipped")
+            return
         if order.side == "sell":
             shares = self.ledger.shares.get(ticker, 0.0) if order.shares is None else order.shares
             fill = self.ledger.sell(ticker, shares, opening)
@@ -187,6 +201,7 @@ class _Engine:
         self.costs.commission += fill.commission_usd / self.eurusd[i]
         self.costs.fx += fill.fx_cost_usd / self.eurusd[i]
         self.costs.slippage += fill.slippage_usd / self.eurusd[i]
+        self.month_commission_huf += fill.commission_usd * self.usdhuf[i]
         self.orders.append({"date": day, "ticker": ticker, "side": fill.side, "reason": order.reason,
                             "shares": fill.shares, "price": fill.price})
         position = self.state.positions.setdefault(ticker, _Position(entry=day))
@@ -207,14 +222,63 @@ class _Engine:
             self.trades.append({"ticker": ticker, "entry": position.entry, "exit": self.days[last],
                                 "cost": position.cost, "proceeds": position.proceeds + mark, "open": True})
 
+    def _pay_month_fee(self, i: int) -> None:
+        """Charge the TBSZ fee topped up by the month's commissions; raise cash by selling if none is left."""
+        due = max(0.0, self.config.costs.tbsz_monthly_fee_huf - self.month_commission_huf)
+        if due <= 0:
+            return
+        unpaid = self._pay_huf(due, i)
+        if unpaid > 1e-9:
+            self._raise_cash(unpaid / (self.usdhuf[i] * (1 - self.config.costs.fx_fee)), i)
+            unpaid = self._pay_huf(unpaid, i)
+        if unpaid > 1e-6:
+            self.warnings.append(f"{self.days[i].date()}: TBSZ fee short by HUF {unpaid:.2f}, nothing left to sell")
+        self.costs.tbsz_fee += (due - unpaid) / self.eurhuf[i]
+
+    def _pay_huf(self, amount: float, i: int) -> float:
+        before = self.ledger.fx_cost_usd
+        unpaid = self.ledger.pay_fee_huf(amount, self.usdhuf[i])
+        self.costs.fx += (self.ledger.fx_cost_usd - before) / self.eurusd[i]
+        return unpaid
+
+    def _raise_cash(self, need_usd: float, i: int) -> None:
+        """Sell from the largest positions (fewest orders, so the fewest minimum commissions) to raise ``need_usd``."""
+        costs = self.config.costs
+        held = [t for t in self.ledger.shares if not np.isnan(self.open[t][i])]
+        for ticker in sorted(held, key=lambda t: (-self.ledger.shares[t] * self.open[t][i], t)):
+            if need_usd <= 1e-9:
+                return
+            price = self.open[ticker][i] * (1 - costs.slippage)
+            wanted = max((need_usd + costs.commission_min_usd) / price,
+                         need_usd / max(price - costs.commission_per_share, 1e-12))
+            fill = self.ledger.sell(ticker, min(wanted, self.ledger.shares[ticker]), self.open[ticker][i])
+            self._book(fill, _Order(ticker, "sell", "fee"), i)
+            need_usd -= fill.shares * fill.price - fill.commission_usd
+
+    def _delistings(self, i: int) -> None:
+        """Close a holding with no bar for five consecutive days at its last known close."""
+        slippage = self.config.costs.slippage
+        for ticker in list(self.ledger.shares):
+            missing = self.state.missing.get(ticker, 0) + 1 if np.isnan(self.close[ticker][i]) else 0
+            self.state.missing[ticker] = missing
+            if missing >= 5:
+                last = self.last_close[ticker][i]
+                fill = self.ledger.sell(ticker, self.ledger.shares[ticker], last / (1 - slippage))  # no slippage
+                self._book(fill, _Order(ticker, "sell", "delisted"), i)
+                self.warnings.append(f"{self.days[i].date()}: {ticker} delisted, closed at its last close {last}")
+
     # ------------------------------------------------------------------ decisions
     def _decide(self, i: int) -> None:
-        if i == 0:
+        recalibrate = i == 0 or self.months[i].month == 1
+        if recalibrate:
             self._set_targets(i)
         total, values = self._valuation(i)
         if i == 0:
             self.state.queue += self._buy_to_targets(i, total, values, "initial")
+        elif recalibrate:
+            self.state.queue += self._recalibrate(i, total, values)
         else:
+            self.state.queue += self._rebalance_sells(i, total, values)
             self.state.queue += self._monthly_buys(i, total, values)
 
     def _set_targets(self, i: int) -> None:
@@ -225,8 +289,44 @@ class _Engine:
             raise ValueError(f"no universe list on or before {period}")
         chosen = self.universe[max(known)]
         self.state.sector_of.update(chosen.to_dict())
-        tickers = [t for t in chosen.index if t in self.bars]
-        self.state.targets = self.weights(day.date(), tickers, self.config.max_weight)
+        weights = self.weights(day.date(), list(chosen.index), self.config.max_weight)
+        absent = [t for t in chosen.index if t not in self.bars]
+        if absent:
+            self.warnings.append(f"{day.date()}: no price data for {', '.join(absent)}; their weight stays cash")
+        self.state.targets = {t: w for t, w in weights.items() if t in self.bars}
+        self.state.stopped &= set(self.state.targets)
+
+    def _recalibrate(self, i: int, total: float, values: dict[str, float]) -> list[_Order]:
+        """Align the portfolio to the new targets: sell dropouts and excess first, then buy the shortfalls."""
+        orders, after = [], dict(values)
+        for ticker in sorted(values):
+            if ticker not in self.state.targets:
+                orders.append(_Order(ticker, "sell", "drop"))
+                del after[ticker]
+                continue
+            excess = values[ticker] - self.state.targets[ticker] * total
+            if excess > 1e-9 * total:
+                orders.append(_Order(ticker, "sell", "recalibration", shares=excess / self.last_close[ticker][i]))
+                after[ticker] = values[ticker] - excess
+        sectors = self._sector_values(after)
+        for ticker in sorted(self.state.targets):
+            wanted = self.state.targets[ticker] * total - after.get(ticker, 0.0)
+            amount = self._limit(ticker, wanted, total, after, sectors)
+            if amount > 0:
+                orders.append(_Order(ticker, "buy", "recalibration", budget_usd=amount))
+        return orders
+
+    def _rebalance_sells(self, i: int, total: float, values: dict[str, float]) -> list[_Order]:
+        """Sell down to target a stock that exceeds it by more than the band (relative to the target)."""
+        band = self.config.band
+        if band is None:
+            return []
+        orders = []
+        for ticker in sorted(values):
+            target = self.state.targets.get(ticker, 0.0) * total
+            if ticker in self.state.targets and values[ticker] > target * (1 + band):
+                orders.append(_Order(ticker, "sell", "rebalance", shares=(values[ticker] - target) / self.last_close[ticker][i]))
+        return orders
 
     def _valuation(self, i: int) -> tuple[float, dict[str, float]]:
         """Total value in USD and the USD value of each position at the close of day ``i``."""
@@ -249,7 +349,7 @@ class _Engine:
         shortfalls = {
             t: w * total - values.get(t, 0.0)
             for t, w in self.state.targets.items()
-            if not np.isnan(self.last_close[t][i])
+            if not np.isnan(self.close[t][i])
         }
         ranked = sorted((t for t, s in shortfalls.items() if s > 0), key=lambda t: (-shortfalls[t], t))
         sectors = self._sector_values(values)
