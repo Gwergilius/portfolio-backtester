@@ -99,3 +99,9 @@ def test_fee_fully_paid_from_forint_leaves_dollars():
     led.cash["USD"] = 3.0
     assert led.pay_fee_huf(2000, usdhuf=400.0) == 0.0
     assert led.cash == {"HUF": 3000.0, "USD": 3.0}
+
+
+def test_sell_without_slippage_fills_at_the_given_price():
+    led = ledger_holding("A", shares=10, usd=0)
+    fill = led.sell("A", 10, open_price=100.0, slippage=0.0)
+    assert fill.price == 100.0 and fill.slippage_usd == 0.0

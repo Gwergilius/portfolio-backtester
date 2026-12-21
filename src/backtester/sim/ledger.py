@@ -65,10 +65,14 @@ class Ledger:
         self.shares[ticker] = self.shares.get(ticker, 0.0) + shares
         return Fill(ticker, "buy", shares, price, commission, converted * fee, shares * open_price * self.costs.slippage)
 
-    def sell(self, ticker: str, shares: float, open_price: float) -> Fill:
-        """Sell ``shares`` (at most the position) at the open price minus slippage; proceeds go to USD cash."""
+    def sell(self, ticker: str, shares: float, open_price: float, slippage: float | None = None) -> Fill:
+        """Sell ``shares`` (at most the position) at the open price minus slippage; proceeds go to USD cash.
+
+        ``slippage`` overrides the cost model's fraction, e.g. 0.0 for a delisting closed at its last close.
+        """
+        slip = self.costs.slippage if slippage is None else slippage
         shares = min(shares, self.shares.get(ticker, 0.0))
-        price = open_price * (1 - self.costs.slippage)
+        price = open_price * (1 - slip)
         gross = shares * price
         commission = min(self._commission(shares), gross)
         self.cash["USD"] += gross - commission
@@ -77,7 +81,7 @@ class Ledger:
             self.shares[ticker] = remaining
         else:
             self.shares.pop(ticker, None)
-        return Fill(ticker, "sell", shares, price, commission, 0.0, shares * open_price * self.costs.slippage)
+        return Fill(ticker, "sell", shares, price, commission, 0.0, shares * open_price * slip)
 
     def dividend(self, ticker: str, per_share: float) -> float:
         """Credit the dividend net of withholding to USD cash; return the tax withheld in USD."""

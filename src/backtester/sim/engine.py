@@ -64,6 +64,7 @@ class _State:
     sector_of: dict[str, str] = field(default_factory=dict)
     stopped: set[str] = field(default_factory=set)  # sold by the stop, to be bought back on a decision day
     missing: dict[str, int] = field(default_factory=dict)  # consecutive days without a bar, per held ticker
+    stop_proceeds: dict[str, float] = field(default_factory=dict)  # net USD of a stop sale, the cap of its rebuy
 
 
 def run_backtest(
@@ -105,6 +106,7 @@ class _Engine:
         self.costs = _Costs()
         self.dividend_tax_eur = 0.0
         self.month_commission_huf = 0.0
+        self.pending: set[str] = set()  # tickers with a sale queued at the current decision
         self.orders: list[dict] = []
         self.trades: list[dict] = []
         self.warnings: list[str] = []
@@ -115,13 +117,13 @@ class _Engine:
         value, flows, cash = np.zeros(count), np.zeros(count), np.zeros(count)
         for i in range(count):
             self._dividends(i)
+            flows[i] = self._deposit(i)  # the day's deposit is cash before the fee falls due
             if self._is_month_start(i):
-                self._pay_month_fee(i)
-                self.month_commission_huf = 0.0
+                commissions, self.month_commission_huf = self.month_commission_huf, 0.0
+                self._pay_month_fee(i, commissions)  # sale commissions of the fee itself count to the new month
             self._fill(i)
             if i == count - 1:
-                self._pay_month_fee(i)  # the last month's fee, charged on the final day
-            flows[i] = self._deposit(i)
+                self._pay_month_fee(i, self.month_commission_huf)  # the last month's fee, charged on the final day
             self._delistings(i)
             value[i], cash[i] = self._mark(i)
             self._stops(i)
@@ -187,9 +189,14 @@ class _Engine:
         ticker, opening = order.ticker, self.open[order.ticker][i]
         if np.isnan(opening):
             self.warnings.append(f"{self.days[i].date()}: {ticker} has no price, {order.reason} order skipped")
+            if order.side == "sell":
+                self.state.queue.append(order)  # a sale is retried on the next day with a bar
             return
         if order.side == "sell":
-            shares = self.ledger.shares.get(ticker, 0.0) if order.shares is None else order.shares
+            held = self.ledger.shares.get(ticker, 0.0)
+            if held <= 0:
+                return  # already closed, e.g. a dropped stock that was also stopped
+            shares = held if order.shares is None else min(order.shares, held)
             fill = self.ledger.sell(ticker, shares, opening)
         else:
             fill = self.ledger.buy(ticker, order.budget_usd, opening, self.usdhuf[i])
@@ -205,12 +212,16 @@ class _Engine:
         self.month_commission_huf += fill.commission_usd * self.usdhuf[i]
         self.orders.append({"date": day, "ticker": ticker, "side": fill.side, "reason": order.reason,
                             "shares": fill.shares, "price": fill.price})
-        position = self.state.positions.setdefault(ticker, _Position(entry=day))
         if fill.side == "buy":
+            position = self.state.positions.setdefault(ticker, _Position(entry=day))
             self.state.stopped.discard(ticker)
+            self.state.stop_proceeds.pop(ticker, None)
             position.cost += fill.shares * fill.price + fill.commission_usd + fill.fx_cost_usd
             return
+        position = self.state.positions[ticker]
         position.proceeds += fill.shares * fill.price - fill.commission_usd
+        if order.reason == "stop":
+            self.state.stop_proceeds[ticker] = fill.shares * fill.price - fill.commission_usd
         if ticker not in self.ledger.shares:
             self.trades.append({"ticker": ticker, "entry": position.entry, "exit": day, "cost": position.cost,
                                 "proceeds": position.proceeds, "open": False})
@@ -223,9 +234,9 @@ class _Engine:
             self.trades.append({"ticker": ticker, "entry": position.entry, "exit": self.days[last],
                                 "cost": position.cost, "proceeds": position.proceeds + mark, "open": True})
 
-    def _pay_month_fee(self, i: int) -> None:
+    def _pay_month_fee(self, i: int, commissions_huf: float) -> None:
         """Charge the TBSZ fee topped up by the month's commissions; raise cash by selling if none is left."""
-        due = max(0.0, self.config.costs.tbsz_monthly_fee_huf - self.month_commission_huf)
+        due = max(0.0, self.config.costs.tbsz_monthly_fee_huf - commissions_huf)
         if due <= 0:
             return
         unpaid = self._pay_huf(due, i)
@@ -258,13 +269,12 @@ class _Engine:
 
     def _delistings(self, i: int) -> None:
         """Close a holding with no bar for five consecutive days at its last known close."""
-        slippage = self.config.costs.slippage
         for ticker in list(self.ledger.shares):
             missing = self.state.missing.get(ticker, 0) + 1 if np.isnan(self.close[ticker][i]) else 0
             self.state.missing[ticker] = missing
             if missing >= 5:
                 last = self.last_close[ticker][i]
-                fill = self.ledger.sell(ticker, self.ledger.shares[ticker], last / (1 - slippage))  # no slippage
+                fill = self.ledger.sell(ticker, self.ledger.shares[ticker], last, slippage=0.0)
                 self._book(fill, _Order(ticker, "sell", "delisted"), i)
                 self.warnings.append(f"{self.days[i].date()}: {ticker} delisted, closed at its last close {last}")
 
@@ -274,6 +284,9 @@ class _Engine:
         if recalibrate:
             self._set_targets(i)
         total, values = self._valuation(i)
+        pending = {o.ticker for o in self.state.queue if o.side == "sell"}  # sold tomorrow: not planned today
+        values = {t: v for t, v in values.items() if t not in pending}
+        self.pending = pending
         if i == 0:
             self.state.queue += self._buy_to_targets(i, total, values, "initial")
         elif recalibrate:
@@ -310,7 +323,7 @@ class _Engine:
                 orders.append(_Order(ticker, "sell", "recalibration", shares=excess / self.last_close[ticker][i]))
                 after[ticker] = values[ticker] - excess
         sectors = self._sector_values(after)
-        for ticker in sorted(self.state.targets):
+        for ticker in sorted(set(self.state.targets) - self.pending):
             wanted = self.state.targets[ticker] * total - after.get(ticker, 0.0)
             amount = self._limit(ticker, wanted, total, after, sectors)
             if amount > 0:
@@ -338,7 +351,7 @@ class _Engine:
     def _buy_to_targets(self, i: int, total: float, values: dict[str, float], reason: str) -> list[_Order]:
         sectors = self._sector_values(values)
         orders = []
-        for ticker in sorted(self.state.targets):
+        for ticker in sorted(set(self.state.targets) - self.pending):
             wanted = self.state.targets[ticker] * total - values.get(ticker, 0.0)
             amount = self._limit(ticker, wanted, total, values, sectors)
             if amount > 0:
@@ -350,7 +363,7 @@ class _Engine:
         shortfalls = {
             t: w * total - values.get(t, 0.0)
             for t, w in self.state.targets.items()
-            if not np.isnan(self.close[t][i])
+            if not np.isnan(self.close[t][i]) and t not in self.pending
         }
         ranked = sorted((t for t, s in shortfalls.items() if s > 0), key=lambda t: (-shortfalls[t], t))
         # A stopped stock is bought back from its own sale proceeds: no limit on the count. Only the buys
@@ -360,7 +373,10 @@ class _Engine:
         sectors = self._sector_values(values)
         orders = []
         for ticker in chosen:
-            amount = self._limit(ticker, min(shortfalls[ticker], cash), total, values, sectors)
+            wanted = min(shortfalls[ticker], cash)
+            if ticker in self.state.stopped:
+                wanted = min(wanted, self.state.stop_proceeds.get(ticker, wanted))  # a rebuy spends its own proceeds
+            amount = self._limit(ticker, wanted, total, values, sectors)
             if amount > 0:
                 reason = "rebuy" if ticker in self.state.stopped else "deposit"
                 orders.append(_Order(ticker, "buy", reason, budget_usd=amount))

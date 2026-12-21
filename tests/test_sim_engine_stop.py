@@ -70,3 +70,28 @@ def test_deposit_buys_stay_limited_to_three_next_to_rebuys():
     res = run_backtest(data, fx(), lists, config(stop=0.10, max_buys=3, monthly_huf=400_000))
     assert list(res.orders.query("reason == 'rebuy'")["ticker"]) == ["A"]
     assert len(res.orders.query("reason == 'deposit'")) <= 3
+
+
+def test_stop_on_a_decision_day_close_is_not_followed_by_a_stub_rebuy():
+    days = ["2024-01-02", "2024-01-03", "2024-02-01", "2024-02-02", "2024-03-01", "2024-03-04"]
+    data = {"A": bars([10, 10, 10, 8, 8, 8], [10, 10, 8, 8, 8, 8], days), "B": bars([10] * 6, [10] * 6, days)}
+    res = run_backtest(data, fx(), universe(("2024-01", {"A": "S", "B": "S"})), config(stop=0.10, monthly_huf=40_000))
+    feb = res.orders[res.orders["date"] == pd.Timestamp("2024-02-02")]
+    assert list(feb.query("ticker == 'A'")["reason"]) == ["stop"]  # sold in full, nothing bought back the same morning
+    rebuy = res.orders.query("reason == 'rebuy'")
+    assert list(rebuy["date"]) == [pd.Timestamp("2024-03-04")]  # the next decision day, full amount
+
+
+def test_a_rebuy_is_limited_to_its_own_stop_proceeds():
+    days = ["2024-01-02", "2024-01-03", "2024-01-04", "2024-01-05", "2024-02-01", "2024-02-02"]
+    data = {
+        "A": bars([10, 10, 10, 8, 8, 8], [10, 10, 8, 8, 8, 8], days),
+        "B": bars([10] * 6, [10] * 6, days),
+        "C": bars([10] * 6, [10] * 6, days),
+    }
+    lists = universe(("2024-01", {"A": "S", "B": "S", "C": "S"}))
+    res = run_backtest(data, fx(), lists, config(stop=0.10, monthly_huf=400_000))
+    proceeds = res.orders.query("reason == 'stop'")
+    rebuy = res.orders.query("reason == 'rebuy'").iloc[0]
+    assert rebuy["shares"] * rebuy["price"] == pytest.approx(proceeds["shares"].iloc[0] * proceeds["price"].iloc[0])
+    assert sorted(res.orders.query("reason == 'deposit'")["ticker"]) == ["B", "C"]  # the deposit still buys the others

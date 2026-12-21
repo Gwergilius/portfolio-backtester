@@ -102,3 +102,43 @@ def test_target_without_price_history_stays_cash():
     assert any("NOBARS" in w for w in res.warnings)
     assert res.cash_eur.iloc[-1] == pytest.approx(500.0)
     assert not np.isnan(res.value_eur).any()
+
+
+def test_a_skipped_sale_is_retried_on_the_next_day_with_a_bar():
+    days = ["2024-01-02", "2024-01-03", "2025-01-02", "2025-01-03", "2025-01-06"]
+    data = {
+        "A": bars([10, 10, 10, 10], [10, 10, 10, 10], ["2024-01-02", "2024-01-03", "2025-01-02", "2025-01-06"]),
+        "B": bars([10] * 5, [10] * 5, days),
+        "C": bars([10] * 5, [10] * 5, days),
+    }
+    lists = universe(("2024-01", {"A": "S", "B": "S"}), ("2025-01", {"B": "S", "C": "S"}))
+    res = run_backtest(data, fx(), lists, config())
+    drop = res.orders.query("reason == 'drop'")
+    assert list(drop["ticker"]) == ["A"] and list(drop["date"]) == [pd.Timestamp("2025-01-06")]  # no bar on 01-03
+    assert any("A" in w and "2025-01-03" in w for w in res.warnings)
+
+
+def test_the_deposit_of_the_day_pays_the_monthly_fee_before_any_position_is_sold():
+    days = ["2024-01-02", "2024-01-03", "2024-02-01"]
+    data = {"A": bars([10] * 3, [10] * 3, days)}
+    res = run_backtest(data, fx(), universe(("2024-01", {"A": "S"})),
+                       config(costs=COMMISSION_ONLY, monthly_huf=400_000))
+    assert res.orders.query("reason == 'fee'").empty
+    assert res.costs_eur["tbsz_fee"] == pytest.approx((2000 - 140 + 2000) / 400)  # January's top-up, February's on the last day
+
+
+def test_commissions_of_a_fee_sale_count_toward_the_month_they_are_paid_in():
+    days = ["2024-01-02", "2024-01-03", "2024-02-01", "2024-02-02", "2024-03-01", "2024-03-04"]
+    data = {"A": bars([10] * 6, [10] * 6, days)}
+    res = run_backtest(data, fx(), universe(("2024-01", {"A": "S"})), config(costs=COMMISSION_ONLY))
+    # three fee top-ups, each 2000 HUF minus the USD 0.35 (HUF 140) commission of the month's one order
+    assert res.costs_eur["tbsz_fee"] == pytest.approx(3 * (2000 - 140) / 400)
+
+
+def test_a_sale_of_a_position_already_closed_is_ignored():
+    from backtester.sim.engine import _Engine, _Order
+
+    data = {"A": bars([10] * 3, [10] * 3, ["2024-01-02", "2024-01-03", "2024-01-04"])}
+    engine = _Engine(data, fx(), universe(("2024-01", {"A": "S"})), config(), lambda d, t, m: {"A": 1.0})
+    engine._execute(_Order("A", "sell", "drop"), 1)
+    assert engine.orders == [] and engine.trades == [] and engine.state.positions == {}
