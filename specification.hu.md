@@ -23,12 +23,12 @@
 |---|---|
 | Típus | Vizsgaprojekt (Kereskedőrobot-fejlesztés Pythonnal), utána saját használat |
 | Dátum | 2026-12-03 |
-| Állapot | Jóváhagyva (2026-12-03); bróker XTB helyett IBKR (2026-12-03); finomítva 2026-12-17: portfólió-keret, éves újrakalibrálás, trailing stop |
+| Állapot | Jóváhagyva (2026-12-03); bróker XTB helyett IBKR (2026-12-03); finomítva 2026-12-17: portfólió-keret, éves újrakalibrálás, trailing stop; 2026-12-21: a havi befizetés opcionális, alapérték 0 |
 | Munkacím | Portfolio backtester |
 
 ## 1. Cél
 
-**Alapkérdés:** ha 1 000 000 Ft induló összeggel és havi 100 000 Ft befizetéssel amerikai részvényekbe fektetek, TBSZ-en, az Interactive Brokersnél (IBKR), akkor egy évente újrakalibrált, súlyozott, 10%-os trailing stoppal védett portfólió költségek és adók után jobb eredményt ad-e, mint az 1 éves magyar állampapír (DKJ), mint egy indexkövető ETF, és mint a partner referencia-portfóliója?
+**Alapkérdés:** ha 1 000 000 Ft induló összeget fektetek amerikai részvényekbe (opcionálisan havi utántöltéssel, alapesetben anélkül), TBSZ-en, az Interactive Brokersnél (IBKR), akkor egy évente újrakalibrált, súlyozott, 10%-os trailing stoppal védett portfólió költségek és adók után jobb eredményt ad-e, mint az 1 éves magyar állampapír (DKJ), mint egy indexkövető ETF, és mint a partner referencia-portfóliója?
 
 A projekt két dolgot ad:
 
@@ -76,10 +76,10 @@ Minden díj és adókulcs konfigurációs paraméter, nem kódba égetett érté
 ## 3. Befektetési modell
 
 - **Induló befizetés:** a futás első kereskedési napján 1 000 000 Ft.
-- **Havi befizetés:** minden hónap első kereskedési napján, alapesetben 100 000 Ft.
+- **Havi befizetés (opcionális):** minden hónap első kereskedési napján, konfigurálható összeg. **Alapérték: 0**, hogy a befizetések ne torzítsák a mért hozamokat. A havi döntési nap befizetés nélkül is megvan: ekkor fektetjük be a stop-eladások bevételét és az osztalékot. A havi 100 000 Ft egy kísérlet (P1-D, 7.4).
 - **Törtrészvény:** a vétel összegre szól, nem darabszámra. Egész darabos futás összehasonlításként marad.
-- **Díjak:** havonta a jutalékok és a TBSZ havidíj közül a nagyobbat fizetem; a devizaváltás díja ezen felül jön. Havi 100 000 Ft-nál a 2000 Ft a befizetés 2%-a.
-- **Kevés megbízás:** a havi befizetésből döntésenként legfeljebb 3 vétel. Az induló vétel, az éves újrakalibrálás és a stop-eladás ettől mentes.
+- **Díjak:** havonta a jutalékok és a TBSZ havidíj közül a nagyobbat fizetem; a devizaváltás díja ezen felül jön. A díj nem függ a befizetéstől; havi 100 000 Ft-nál a befizetés 2%-a, befizetés nélkül a számla tiszta fenntartási költsége.
+- **Kevés megbízás:** a havi befizetésből és a rendelkezésre álló készpénzből döntésenként legfeljebb 3 vétel. Az induló vétel, az éves újrakalibrálás és a stop-eladás ettől mentes.
 - **Végrehajtás:** a jel a döntési nap záróárából számolódik, a teljesülés a **következő nap nyitóárán**, csúszással.
 - **Készpénz:** nem kamatozik (konzervatív feltevés).
 - **Devizanem:** a pénz forintban áll rendelkezésre, és a vásárolt eszköz devizájára (USD vagy EUR) kell váltani, váltási költséggel. A magyar állampapírnál nincs váltási költség. A számítás EUR-ban történik, a jelentés HUF-ban is mutatja a végértéket.
@@ -88,8 +88,8 @@ Minden díj és adókulcs konfigurációs paraméter, nem kódba égetett érté
 ### Portfólió-szabályok
 
 1. **Éves újrakalibrálás.** Minden év első kereskedési napján (és induláskor) újraszámoljuk az **összetételt** (4.2) és a **súlyokat** (5.2), kizárólag az addig ismert adatból. Ez a célportfólió egy évig.
-2. **Trailing stop 10%.** Ha egy pozíció záróára a vétel óta elért legmagasabb záróár alá 10%-kal esik, a teljes pozíciót a következő nyitóáron eladjuk. A bevétel készpénz marad a következő havi befizetési napig. Ott a papír visszavásárolható a célsúlyra, ha még a célportfólióban van; a csúcsár ekkor újraindul. Az árak osztalék nélküli, splitekkel korrigált záróárak.
-3. **Súlyok fenntartása.** A havi befizetésből előbb az alulsúlyozott papírokat vesszük (legfeljebb 3-at, a célhoz képesti legnagyobb hiány szerint). Eladás csak akkor történik, ha egy papír súlya a célsúly **25%-ánál** nagyobb mértékben eltér a céltól felfelé (például 4% célsúlyú papír 5%-nál több). Relatív sávot használunk, mert 20–30 papírnál egy fix 5 százalékpontos sáv sosem teljesülne. Az éves újrakalibráláskor a portfóliót teljesen az új célsúlyokra igazítjuk (a kiesők eladása is ide tartozik).
+2. **Trailing stop 10%.** Ha egy pozíció záróára a vétel óta elért legmagasabb záróár alá 10%-kal esik, a teljes pozíciót a következő nyitóáron eladjuk. A bevétel készpénz marad a következő havi döntési napig. Ott a papír visszavásárolható a célsúlyra, ha még a célportfólióban van; a csúcsár ekkor újraindul. Az árak osztalék nélküli, splitekkel korrigált záróárak.
+3. **Súlyok fenntartása.** A havi készpénzből (befizetés, stop-bevétel, osztalék) előbb az alulsúlyozott papírokat vesszük (legfeljebb 3-at, a célhoz képesti legnagyobb hiány szerint). Eladás csak akkor történik, ha egy papír súlya a célsúly **25%-ánál** nagyobb mértékben eltér a céltól felfelé (például 4% célsúlyú papír 5%-nál több). Relatív sávot használunk, mert 20–30 papírnál egy fix 5 százalékpontos sáv sosem teljesülne. Az éves újrakalibráláskor a portfóliót teljesen az új célsúlyokra igazítjuk (a kiesők eladása is ide tartozik).
 4. **Stop nélküli változat (P0)** összehasonlításként minden futásban megvan.
 
 ### Kockázati korlátok (alapértékek, konfigurálhatók)
@@ -153,13 +153,15 @@ Az a tartott papír, amely az éves újrakalibráláskor nem kerül be az új li
 
 ### 5.1 Alapstratégia (P1)
 
-**Vedd meg és tartsd, 10%-os trailing stoppal és súlyfenntartással.** Az összetétel és a súlyok évente újraszámolódnak (4.2, 5.2), a vételek a havi befizetésből történnek, a stop és az újrasúlyozás a 3. fejezet szerint működik. Összehasonlító változatok:
+**Vedd meg és tartsd, 10%-os trailing stoppal és súlyfenntartással.** Az összetétel és a súlyok évente újraszámolódnak (4.2, 5.2), a vételek az induló összegből és a havi készpénzből történnek, a stop és az újrasúlyozás a 3. fejezet szerint működik. Összehasonlító változatok:
 
 | # | Változat | Különbség |
 |---|---|---|
 | P1 | alapstratégia | 10% trailing stop |
 | P0 | stop nélkül | nincs stop, a többi azonos |
-| P1-A | csak induló összeg | 1 M Ft, havi befizetés nélkül; a partner riportjával (R1) egyező feltétel |
+| P1-D | havi befizetéssel | mint a P1, plusz havi 100 000 Ft; a régi alapeset |
+
+A P1-nek nincs havi befizetése, ezért a partner riportjával (R1) egyező feltételű.
 
 ### 5.2 Súlymódszer (12. előadás)
 
@@ -206,13 +208,13 @@ Az eredeti stratégiák a mag elkészülte után opcionális bővítések. A ker
 
 ## 6. Benchmarkok
 
-Mindegyik ugyanazt a befizetési ütemet kapja (1 M Ft induló, havi 100 000 Ft), kivéve az R1.
+Mindegyik ugyanazt a befizetési ütemet kapja, mint az a futás, amellyel összevetjük (alapeset: 1 M Ft induló, havi befizetés nélkül), kivéve az R1.
 
 | # | Benchmark | Modellezés |
 |---|---|---|
 | B1 | 1 éves diszkontkincstárjegy (DKJ, HUF) | forintból közvetlenül, váltási díj nélkül; minden befizetés aznap 12 hónapos DKJ-ba megy az ÁKK referenciahozamán, lejáratkor az érték újra 12 hónapra, az akkori hozamon; a végérték vissza EUR-ra |
 | B2 | Rövid lejáratú EUR vagy USD állampapír | 3 havi hozam ([FRED][fred-tbill] az USD-hez) |
-| B3 | S&P 500 indexkövető ETF, havi vétel | teljes hozamú sor, az ETF költséghányadával és az alapszintű osztalékadóval |
+| B3 | S&P 500 indexkövető ETF, vétel a befizetési napokon | teljes hozamú sor, az ETF költséghányadával és az alapszintű osztalékadóval |
 | R1 | A partner referencia-portfóliója | a partner riportja szerinti tényleges eredmény (lent) |
 
 A B3 ugyanúgy törtrészvénnyel és ugyanazzal a költségmodellel számol, mint a stratégiák. A B1 tartalmazza a forint árfolyamkockázatát, ezért B2 mellette mutatja, mennyi a különbségből a devizahatás. **A B3 a valódi léc:** az állampapírt megverni nem elég.
@@ -221,7 +223,7 @@ A B3 ugyanúgy törtrészvénnyel és ugyanazzal a költségmodellel számol, mi
 
 - **Forrás:** a partner bankjának értékpapír-kimutatása (2026-12-15-i záróárak), személyes adatok nélkül CSV-be átvezetve: [tartott papírok][partner-holdings] és [összesítő][partner-summary]. 20 pozíció, közel egyenlő súlyokkal (2,4–8,5%), erősen amerikai és technológiai.
 - **Eredmény:** év eleji összvagyon 13 581,96 €, a kimutatás napján 13 439,08 €, **-1,05%**, EUR-ban. Évközben nem volt befizetés, a kezdeti összeg az egész évben „dolgozott".
-- **Összehasonlítás:** a P1-A (induló 1 M Ft, befizetés nélkül) futás ugyanazon időszakra, EUR-ban mérve. A havi befizetéses P1 hozamát idősúlyozott hozammal (TWR) vetjük össze, amely a befizetéstől független.
+- **Összehasonlítás:** az alap P1 (induló 1 M Ft, befizetés nélkül) futás ugyanazon időszakra, EUR-ban mérve. A havi befizetéses futásokat (P1-D) idősúlyozott hozammal (TWR) vetjük össze, amely a befizetéstől független.
 - **Korlátok:** a kimutatás csak két időpontot ad, ezért csak az összhozam hasonlítható, volatilitás és visszaesés nem. A partner költségei, adói és osztalékai ismeretlenek; az „év eleje" nap a kimutatásból nem azonosítható pontosan (feltételezzük: 2025 utolsó kereskedési napja), a mi futásunk 2026 első kereskedési napján indul. Közelítésként a riport 20 papírját a záró súlyokkal fix portfólióként visszajátszva (R1-közelítés) kockázati mutatók is számolhatók; ezt a jelentésben jelölni kell.
 - **Magánadat:** az eredeti kimutatás egy magánszemély adatait tartalmazza, ezért a PDF nem kerül a repóba. A két CSV csak a papírokat, mennyiségeket, árakat és összegeket tartalmazza (név, cím, számlaszám nélkül); a ticker-oszlop kézzel megadott, `ticker_verified = no` jelzéssel, használat előtt ellenőrizendő. A `tests/test_partner_reference.py` az adatok belső egyezését ellenőrzi.
 
@@ -232,7 +234,7 @@ A B3 ugyanúgy törtrészvénnyel és ugyanazzal a költségmodellel számol, mi
 | Szakasz | Időszak | Mire |
 |---|---|---|
 | Bemelegítés | 2016 | indikátorok felépítése |
-| Walk-forward | 2017–2025 | minden januárban újrakalibrálás az előző 3 év adatából; tesztévek: 2020–2025, egyetlen folyamatos futásban 1 M Ft induló és havi befizetés mellett |
+| Walk-forward | 2017–2025 | minden januárban újrakalibrálás az előző 3 év adatából; tesztévek: 2020–2025, egyetlen folyamatos futásban 1 M Ft induló és havi befizetés nélkül |
 | Zárt teszt | 2026-01-02 – 2026-12-15 | csak a végén, egyszer futtatva; a partner riportjával (R1) azonos időszak |
 
 A stratégiákat a **tesztévek** és a zárt teszt alapján hasonlítjuk össze. A zárt teszt egyetlen év, egyetlen piaci rezsim, ezért a jelentésben csak példaként szerepel, a tesztévek mellett; önmagában nem bizonyít.
@@ -245,7 +247,7 @@ A stratégiákat a **tesztévek** és a zárt teszt alapján hasonlítjuk össze
 
 ### 7.3 Mutatók
 
-A rendszeres befizetés miatt a tankönyvi CAGR (végérték / kezdőérték) hamis lenne. Ezért:
+A befizetések (induló vagy havi) miatt a tankönyvi CAGR (végérték / kezdőérték) hamis lenne. Ezért:
 
 - **XIRR** (pénzsúlyozott hozam): mit keresett a befizetett pénzem,
 - **TWR** (idősúlyozott hozam): ebből számoljuk a CAGR-t, volatilitást, Sharpe-, Sortino-, Calmar-mutatót és a maximális visszaesést,
@@ -264,11 +266,11 @@ Minden stratégia és benchmark **ugyanazzal a függvénnyel** számolódik.
 | Trailing stop | nincs, 5%, 10%, 15%, 20% | 10% |
 | Újrakalibrálás gyakorisága | 6 hónap, 1 év, 2 év | 1 év |
 | Újrasúlyozási sáv | nincs, 10%, 25%, 50% (relatív) | 25% |
-| Havi befizetés | 0, 50, 100, 200, 400 ezer Ft | 100 ezer |
+| Havi befizetés | 0, 50, 100, 200, 400 ezer Ft | 0 |
 | Darabszám | tört, egész | tört |
 | Osztalékadó | 30%, 15% | 30% |
 
-A teljes keresztszorzat helyett egyszerre egy dimenzió változik az alapesethez képest. A „havi befizetés 0" a P1-A.
+A teljes keresztszorzat helyett egyszerre egy dimenzió változik az alapesethez képest. A „havi befizetés 100 ezer" a P1-D.
 
 ## 8. Éles használat
 
@@ -291,7 +293,7 @@ Javasolt feltételek, mind egyszerre:
 - a maximális visszaesése nem rosszabb a B3-énál 5 százalékpontnál többel,
 - legalább 3 hónap paper trading hibás jelzés nélkül.
 
-Ha egyik sem teljesíti, a havi pénz ETF-be megy, a rendszer pedig paper módban fut tovább.
+Ha egyik sem teljesíti, a pénz ETF-be megy, a rendszer pedig paper módban fut tovább.
 
 ## 9. Felépítés
 
@@ -352,7 +354,7 @@ A pontszámok normalizálása (például percentilis rang), a szektorbesorolás 
 | # | Tartalom | Kész, ha |
 |---|---|---|
 | M1 | Adatok és éves univerzum | bármely múltbeli január elsejére előáll a lista, indoklással |
-| M2 | Szimulátor (induló befizetés, stop, súlyfenntartás), P1/P0/P1-A, benchmarkok (B1–B3, R1), mutatók | a kézi mini-példa egyezik; a stop és az újrasúlyozás tesztelt; P1 és a benchmarkok összevethetők |
+| M2 | Szimulátor (induló befizetés, stop, súlyfenntartás), P1/P0/P1-D, benchmarkok (B1–B3, R1), mutatók | a kézi mini-példa egyezik; a stop és az újrasúlyozás tesztelt; P1 és a benchmarkok összevethetők |
 | M3 | Súlymódszerek (5.2), kísérletek, jelentés | összehasonlító táblázat és grafikonok, a 2026-os zárt teszttel |
 | M4 | Opcionális bővítések (S2–S7) | walk-forward eredmények |
 | M5 | Éles mód | éves lista, havi jelzés és paper megbízás működik |
@@ -372,7 +374,7 @@ A pontszámok normalizálása (például percentilis rang), a szektorbesorolás 
 | Az EDGAR-mezőnevek cégenként eltérnek | M1-ben mezőleképezés és hiányjelentés; a hiányos cég kimarad |
 | A tesztidőszak nagyrészt emelkedő piac | a 2020-as és 2022-es esést külön is bemutatni |
 | Sok kipróbált változat, véletlen "győztes" | zárt teszt, változatszám közlése |
-| A TBSZ havidíj a kis befizetés 2%-a | a költségmodellben szerepel; indulás előtt összevetni a törtrészvény nélküli, díjmentes alternatívával |
+| A TBSZ havidíj a kis befizetéshez képest magas (havi 100 000 Ft-nál 2%), befizetés nélkül pedig fenntartási költség | a költségmodellben szerepel; indulás előtt összevetni a törtrészvény nélküli, díjmentes alternatívával |
 | TBSZ-en mégsem vehető törtrészvény | indulás előtt megerősíteni; az egész darabos futás megmutatja a hatást |
 | Az ML és a genetikus rész sok időt visz el | M3 önmagában is beadható |
 | A tesztidőszak egyetlen év (2026), egyetlen piaci rezsim | a 2020–2025 tesztévek mellett, érzékenységi vizsgálatokkal; a jelentés kimondja, hogy egy év nem bizonyíték |
