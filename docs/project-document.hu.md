@@ -116,7 +116,7 @@ A prototípus eredménye (10 kézzel választott részvény, 2016–2026, havi 1
 | # | Tartalom | Állapot |
 |---|---|---|
 | M1 | Adatok és időpont szerinti univerzum | **kész** (beolvasztva, PR #1); eredmények a README-ben |
-| M2 | Szimulátor, S1, benchmarkok, mutatók | **kész** a `feature/m2-simulator` ágon (még nincs beolvasztva): P1, P0, P1-D, B1–B3 és R1 az M1 univerzumon; eredmények a README-ben |
+| M2 | Szimulátor, S1, benchmarkok, mutatók | **kész** (PR #3): P1, P0, P1-D, B1–B3 és R1 az M1 univerzumon; eredmények a README-ben |
 | M3 | S2–S4, kísérletek, jelentés | nem indult |
 | M4 | S5, S6, S7 | nem indult |
 | M5 | Éles mód (jelzés, Alpaca paper) | nem indult |
