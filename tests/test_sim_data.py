@@ -21,11 +21,10 @@ def test_split_does_not_change_value():
     assert list(out["open"]) == [25, 25, 25]
 
 
-def test_dividend_is_on_the_adjusted_basis():
-    dividends = pd.Series([2.0], index=[pd.Timestamp("2024-01-03")])
+def test_dividend_is_taken_as_given_because_the_store_is_already_on_the_latest_basis():
+    dividends = pd.Series([0.5], index=[pd.Timestamp("2024-01-03")])  # 2.00 before the 4:1 split on 2024-01-04
     out = split_adjusted(_bars([100, 100, 25], [100, 100, 26], DATES), SPLIT, dividends)
-    assert out.loc["2024-01-03", "dividend"] == 0.5  # 4:1 split on 2024-01-04
-    assert out["dividend"].sum() == 0.5
+    assert out.loc["2024-01-03", "dividend"] == 0.5 and out["dividend"].sum() == 0.5
 
 
 def test_dividend_on_a_non_trading_day_moves_to_the_next_bar():
@@ -82,7 +81,7 @@ class _Prices:
 
 class _Dividends:
     def dividends(self, ticker):
-        return pd.Series([2.0], index=[pd.Timestamp("2024-01-03")])
+        return pd.Series([0.5], index=[pd.Timestamp("2024-01-03")])  # DividendStore: latest split basis
 
 
 def test_load_bars_combines_prices_splits_and_dividends():

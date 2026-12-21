@@ -9,7 +9,6 @@ import pandas as pd
 import requests
 
 from backtester.cache import DataCache
-from backtester.data.dividends import adjust_for_splits
 from backtester.retry import with_retries
 
 ECB_URL = "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist.csv"
@@ -71,14 +70,15 @@ def split_adjusted(bars: pd.DataFrame, splits: pd.Series, dividends: pd.Series) 
     """Open, close and dividend per share on the latest split basis, indexed by trading date.
 
     Prices before a split are divided by its ratio, so a holding keeps its value across the split.
-    A dividend dated on a non-trading day is paid on the next bar.
+    ``dividends`` must already be on that basis (``DividendStore`` delivers them so). A dividend dated on a
+    non-trading day is paid on the next bar.
     """
     ratios = splits.sort_index()
     prices = bars[["open", "close"]].astype(float).copy()
     for ex_date, ratio in ratios.items():
         prices.loc[prices.index < ex_date] /= ratio
     paid = pd.Series(0.0, index=prices.index)
-    for day, amount in adjust_for_splits(dividends, ratios).items():
+    for day, amount in dividends.items():
         position = prices.index.searchsorted(day)
         if position < len(prices.index):
             paid.iloc[position] += amount
