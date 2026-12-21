@@ -34,6 +34,7 @@ class _Position:
     entry: pd.Timestamp
     cost: float = 0.0
     proceeds: float = 0.0
+    peak: float = 0.0  # highest close since purchase
 
 
 @dataclass(frozen=True)
@@ -61,6 +62,7 @@ class _State:
     positions: dict[str, _Position] = field(default_factory=dict)
     targets: dict[str, float] = field(default_factory=dict)
     sector_of: dict[str, str] = field(default_factory=dict)
+    stopped: set[str] = field(default_factory=set)  # sold by the stop, to be bought back on a decision day
 
 
 def run_backtest(
@@ -113,6 +115,7 @@ class _Engine:
             self._fill(i)
             flows[i] = self._deposit(i)
             value[i], cash[i] = self._mark(i)
+            self._stops(i)
             if self._is_decision_day(i):
                 self._decide(i)
         self._close_books(count - 1)
@@ -150,6 +153,19 @@ class _Engine:
         held = sum(shares * self.last_close[t][i] for t, shares in self.ledger.shares.items())
         return cash + held / self.eurusd[i], cash
 
+    def _stops(self, i: int) -> None:
+        """Track each position's peak close and queue the sale of one that fell by the stop fraction."""
+        stop = self.config.stop
+        queued = {o.ticker for o in self.state.queue if o.side == "sell"}
+        for ticker, position in self.state.positions.items():
+            close = self.close[ticker][i]
+            if np.isnan(close):
+                continue
+            position.peak = max(position.peak, close)
+            if stop is not None and ticker not in queued and close <= position.peak * (1 - stop) + 1e-12:
+                self.state.queue.append(_Order(ticker, "sell", "stop"))
+                self.state.stopped.add(ticker)
+
     def _fill(self, i: int) -> None:
         queue, self.state.queue = self.state.queue, []
         for order in sorted(queue, key=lambda o: o.side != "sell"):  # sales first, stable otherwise
@@ -175,6 +191,7 @@ class _Engine:
                             "shares": fill.shares, "price": fill.price})
         position = self.state.positions.setdefault(ticker, _Position(entry=day))
         if fill.side == "buy":
+            self.state.stopped.discard(ticker)
             position.cost += fill.shares * fill.price + fill.commission_usd + fill.fx_cost_usd
             return
         position.proceeds += fill.shares * fill.price - fill.commission_usd
@@ -240,7 +257,8 @@ class _Engine:
         for ticker in ranked[: self.config.max_buys]:
             amount = self._limit(ticker, min(shortfalls[ticker], cash), total, values, sectors)
             if amount > 0:
-                orders.append(_Order(ticker, "buy", "deposit", budget_usd=amount))
+                reason = "rebuy" if ticker in self.state.stopped else "deposit"
+                orders.append(_Order(ticker, "buy", reason, budget_usd=amount))
                 cash -= amount
         return orders
 
