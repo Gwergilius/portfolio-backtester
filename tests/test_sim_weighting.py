@@ -335,3 +335,14 @@ def test_the_rule_scores_candidates_and_the_yardstick_on_feasible_allocations():
     no_a = lambda w: w.where(w <= 0.6, 0.0)  # noqa: E731 - a constraint that cannot hold a 90% position
     name_feasible, _ = select_method(returns, 1.0, 0.0, STUBS, CFG, feasible=no_a)
     assert name_plain == "tilt" and name_feasible == "equal"
+
+
+def test_the_projection_of_the_fixed_holdings_enters_the_score():
+    returns = two_stocks(0.003)
+    rng = np.random.default_rng(2)
+    fixed_returns = pd.DataFrame({"F": rng.normal(0.004, 0.001, len(returns))}, index=returns.index)
+    fixed = (fixed_returns, pd.Series({"F": 0.5}))
+    squeeze_f = lambda w: w.where(~((w.index == "F") & (w["A"] > 0.6)), 0.0)  # noqa: E731 - F cannot be held beside a big A
+    name_old, _ = select_method(returns, 1.0, 0.0, STUBS, CFG, others=fixed)
+    name_new, _ = select_method(returns, 1.0, 0.0, STUBS, CFG, others=fixed, feasible=squeeze_f)
+    assert name_old == "tilt" and name_new == "equal"

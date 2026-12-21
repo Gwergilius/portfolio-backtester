@@ -236,21 +236,26 @@ def select_method(returns: pd.DataFrame, max_weight: float, rf: float, methods: 
     A method is used only if its inner Sharpe ratio beats that of 1/N; of those the best wins, else ``"equal"``.
     The returned weights are refitted on the whole window. The methods are fitted on ``returns`` only, but
     scored on the actual allocation: their weights times ``budget`` plus the fixed holdings ``others``
-    (returns and weights of the stocks that are not optimised). ``feasible``, if given, maps an allocation to
-    the one the engine can actually hold (the sector cap), so every candidate and 1/N are scored on that.
+    (returns and weights of the stocks that are not optimised). ``feasible``, if given, maps the whole allocation
+    (optimised and fixed stocks together) to the one the engine can actually hold (the sector cap), so every
+    candidate and 1/N are scored on that, the fixed holdings' contribution included.
     """
     cutoff = returns.index[-1] - pd.Timedelta(days=cfg.inner_test_days)
     train, test = returns[returns.index <= cutoff], returns[returns.index > cutoff]
     best, best_score = "equal", None
     if len(train) > 1 and len(test) > 1:
-        extra = None
-        if others is not None:
-            other_returns, other_weights = others
-            extra = (other_returns.reindex(test.index).fillna(0.0) * other_weights.reindex(other_returns.columns).fillna(0.0)).sum(axis=1)
-
         def score_of(method: Method) -> float:
             allocation = method(train, max_weight, rf) * budget
-            return inner_sharpe(test, allocation if feasible is None else feasible(allocation), rf, extra)
+            fixed = None if others is None else others[1]
+            if feasible is not None:  # project the whole allocation, fixed holdings included, on what the engine can hold
+                whole = feasible(allocation if fixed is None else pd.concat([allocation, fixed]))
+                allocation = whole[allocation.index]
+                fixed = None if fixed is None else whole[fixed.index]
+            extra = None
+            if others is not None:
+                other_returns = others[0]
+                extra = (other_returns.reindex(test.index).fillna(0.0) * fixed.reindex(other_returns.columns).fillna(0.0)).sum(axis=1)
+            return inner_sharpe(test, allocation, rf, extra)
 
         best_score = score_of(methods["equal"])
         for name, method in methods.items():
@@ -306,11 +311,9 @@ class WeightingPolicy:
                 if self.universe and self.max_sector_weight is not None:
                     known = [p for p in self.universe if p <= pd.Period(as_of, freq="M")]
                     sectors = self.universe[max(known)].to_dict() if known else {}
-                    fixed_weights = others[1] if others else pd.Series(dtype=float)
 
                     def feasible(allocation: pd.Series) -> pd.Series:
-                        both = pd.concat([allocation, fixed_weights])
-                        return cap_sectors(both, sectors, max_weight, self.max_sector_weight)[allocation.index]
+                        return cap_sectors(allocation, sectors, max_weight, self.max_sector_weight)
                 choice, fitted = select_method(returns, cap, rf, self.methods, self.cfg, others, budget, feasible)
             else:
                 choice, fitted = self.mode, self.methods[self.mode](returns, cap, rf)
