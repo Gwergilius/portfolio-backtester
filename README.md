@@ -137,7 +137,7 @@ What the first numbers say, and what they do not:
 - The TBSZ monthly fee (HUF 2,000) is large next to a HUF 1 M account: about EUR 382 in six years for B3 alone (B1 and B2 carry no fee).
 - Provisional until reviewed: the slippage of 0.05% is an assumption of the plan; the R1 ticker mapping (`config/partner_reference_tickers.csv`, with ETF proxies) is a draft that the user must verify; 1/N weights stand in for the M3 weighting methods; the M1 universe has known coverage gaps (see the data checks above).
 - Data sources that differ from the specification: the ECB file served here ended in 2010, so EUR/USD and EUR/HUF come from Yahoo; FRED refused the download, so the 3-month bill rate comes from Yahoo `^IRX`; B1 uses the MNB yield file instead of the ÁKK reference yield. Cached prices and dividends were refreshed to 2026-12-15 for the held-out run (41 tickers); splits were not.
-- A stopped stock is bought back on the next decision day from its own sale proceeds; these rebuys are not counted in the limit of 3 buys a month (the specification's wording is stricter: open decision).
+- A stopped stock is bought back on the next decision day from its own sale proceeds; these rebuys are not counted in the limit of 3 buys a month (decided by the user and written into the specification).
 - B2 accrues the 3-month bill's discount rate on a 360-day basis, which slightly understates its yield.
 - Warnings: the runs produced no warnings (`warnings_*.txt` are empty).
 

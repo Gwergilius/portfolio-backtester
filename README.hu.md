@@ -137,7 +137,7 @@ Mit mondanak az első számok, és mit nem:
 - A TBSZ havidíj (2000 Ft) nagy egy 1 M Ft-os számlához képest: hat év alatt kb. 382 EUR csak a B3-nál (a B1 és B2 nem visel díjat).
 - Átnézésig ideiglenes: a 0,05%-os csúszás a terv feltevése; az R1 ticker-megfeleltetés (`config/partner_reference_tickers.csv`, ETF-helyettesítőkkel) vázlat, amelyet a felhasználónak kell ellenőriznie; az 1/N súlyok az M3 súlyozási módszerei helyett állnak; az M1 univerzum ismert lefedettségi hiányokkal bír (lásd fent az adatellenőrzéseket).
 - A specifikációtól eltérő adatforrások: az itt kiszolgált EKB-fájl 2010-ben véget ért, ezért az EUR/USD és EUR/HUF a Yahoo-tól jön; a FRED letöltését elutasította, ezért a 3 havi kincstárjegy-ráta a Yahoo `^IRX`-ből jön; a B1 az ÁKK referenciahozam helyett az MNB hozamfájlt használja. A gyorsítótárazott árak és osztalékok a held-out futáshoz 2026-12-15-ig frissültek (41 ticker); a splitek nem.
-- A stoppal eladott papírt a következő döntési napon vesszük vissza, a saját eladási bevételéből; ezek az újravételek nem számítanak bele a havi 3 vétel korlátjába (a specifikáció megfogalmazása szigorúbb: nyitott döntés).
+- A stoppal eladott papírt a következő döntési napon vesszük vissza, a saját eladási bevételéből; ezek az újravételek nem számítanak bele a havi 3 vétel korlátjába (a felhasználó döntése, a specifikációba beírva).
 - A B2 a 3 hónapos kincstárjegy diszkontrátáját írja jóvá 360 napos alapon, ami kissé alulbecsüli a hozamot.
 - Figyelmeztetések: a futások nem adtak figyelmeztetést (a `warnings_*.txt` üres).
 

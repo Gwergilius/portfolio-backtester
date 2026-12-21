@@ -80,7 +80,7 @@ Every fee and tax rate is a configuration parameter, never hard-coded.
 - **Monthly deposit (optional):** on the first trading day of each month, a configurable amount. **Default: 0**, so that deposits do not distort the measured returns. The monthly decision day exists even without a deposit: stop proceeds and dividends are invested then. HUF 100,000 a month is an experiment (P1-D, 7.4).
 - **Fractional shares:** orders are for an amount, not a share count. A whole-share run is kept for comparison.
 - **Fees:** each month I pay the larger of the commissions and the TBSZ monthly fee; the conversion fee comes on top. The fee does not depend on deposits; at HUF 100,000 a month it is 2% of the deposit, with no deposit it is a pure running cost on the account.
-- **Few orders:** at most 3 buys per decision from the monthly deposit and the cash on hand. The initial purchase, the yearly recalibration and stop sales are exempt.
+- **Few orders:** at most 3 buys per decision from the monthly deposit and the cash on hand. The initial purchase, the yearly recalibration, stop sales and the **rebuy of a stopped stock** are exempt; a rebuy spends at most its own stop-sale proceeds.
 - **Execution:** the signal is computed from the closing price of the decision day, the fill happens at the **next day's opening price**, with slippage.
 - **Cash:** earns no interest (conservative assumption).
 - **Currency:** the money is available in forint and is converted to the currency of what is bought (USD or EUR), at a cost. Hungarian government paper has no conversion cost. Computed in EUR; the report also shows the final value in HUF.
@@ -90,7 +90,7 @@ Every fee and tax rate is a configuration parameter, never hard-coded.
 
 1. **Yearly recalibration.** On the first trading day of each year (and at the start) the **composition** (4.2) and the **weights** (5.2) are recomputed, using only data known by then. This is the target portfolio for one year.
 2. **10% trailing stop.** If a position's close falls 10% below the highest close since purchase, the whole position is sold at the next opening price. The proceeds stay in cash until the next monthly deposit day. There the stock may be bought back to its target weight if it is still in the target portfolio; the peak then starts anew. Prices are split-adjusted closes without dividends.
-3. **Keeping the weights.** The monthly cash (deposit, stop proceeds, dividends) first buys the underweight stocks (at most 3, by largest shortfall against target). A sale happens only when a stock's weight exceeds its target by more than **25% of the target** (for example a 4% target above 5%). A relative band is used because with 20–30 stocks a fixed 5-percentage-point band would never trigger. At the yearly recalibration the portfolio is fully aligned to the new target weights (including selling stocks that dropped out).
+3. **Keeping the weights.** The monthly cash (deposit, dividends) first buys the underweight stocks (at most 3, by largest shortfall against target); a stopped stock is bought back on the next decision day from its own proceeds, outside that limit. A sale happens only when a stock's weight exceeds its target by more than **25% of the target** (for example a 4% target above 5%). A relative band is used because with 20–30 stocks a fixed 5-percentage-point band would never trigger. At the yearly recalibration the portfolio is fully aligned to the new target weights (including selling stocks that dropped out).
 4. **A no-stop variant (P0)** is run alongside for comparison.
 
 ### Risk limits (defaults, configurable)
@@ -323,7 +323,7 @@ Backtest and live mode call **the same** strategy code.
 | Data | Primary | Note |
 |---|---|---|
 | Daily prices, corporate actions | [Alpaca][alpaca-docs] | from 2016; coverage of delisted stocks to verify |
-| Fundamentals | [SEC EDGAR][edgar-api] | with filing dates |
+| Fundamentals | [SEC EDGAR][edgar-api] | with filing dates; historical data exists only here, so the backtests rely on it. A production portfolio build uses Yahoo Finance data where available |
 | Long dividend history | Yahoo Finance (yfinance) | for filters 1–2, spot-checked against EDGAR |
 | Exchange rates | [ECB][ecb-fx] | |
 | Interest rates | [ÁKK][akk], [FRED][fred-tbill] | |

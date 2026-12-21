@@ -79,7 +79,7 @@ Minden díj és adókulcs konfigurációs paraméter, nem kódba égetett érté
 - **Havi befizetés (opcionális):** minden hónap első kereskedési napján, konfigurálható összeg. **Alapérték: 0**, hogy a befizetések ne torzítsák a mért hozamokat. A havi döntési nap befizetés nélkül is megvan: ekkor fektetjük be a stop-eladások bevételét és az osztalékot. A havi 100 000 Ft egy kísérlet (P1-D, 7.4).
 - **Törtrészvény:** a vétel összegre szól, nem darabszámra. Egész darabos futás összehasonlításként marad.
 - **Díjak:** havonta a jutalékok és a TBSZ havidíj közül a nagyobbat fizetem; a devizaváltás díja ezen felül jön. A díj nem függ a befizetéstől; havi 100 000 Ft-nál a befizetés 2%-a, befizetés nélkül a számla tiszta fenntartási költsége.
-- **Kevés megbízás:** a havi befizetésből és a rendelkezésre álló készpénzből döntésenként legfeljebb 3 vétel. Az induló vétel, az éves újrakalibrálás és a stop-eladás ettől mentes.
+- **Kevés megbízás:** a havi befizetésből és a rendelkezésre álló készpénzből döntésenként legfeljebb 3 vétel. Az induló vétel, az éves újrakalibrálás, a stop-eladás és a **stoppolt papír visszavétele** ettől mentes; a visszavétel legfeljebb a saját stop-eladásának bevételét költheti.
 - **Végrehajtás:** a jel a döntési nap záróárából számolódik, a teljesülés a **következő nap nyitóárán**, csúszással.
 - **Készpénz:** nem kamatozik (konzervatív feltevés).
 - **Devizanem:** a pénz forintban áll rendelkezésre, és a vásárolt eszköz devizájára (USD vagy EUR) kell váltani, váltási költséggel. A magyar állampapírnál nincs váltási költség. A számítás EUR-ban történik, a jelentés HUF-ban is mutatja a végértéket.
@@ -89,7 +89,7 @@ Minden díj és adókulcs konfigurációs paraméter, nem kódba égetett érté
 
 1. **Éves újrakalibrálás.** Minden év első kereskedési napján (és induláskor) újraszámoljuk az **összetételt** (4.2) és a **súlyokat** (5.2), kizárólag az addig ismert adatból. Ez a célportfólió egy évig.
 2. **Trailing stop 10%.** Ha egy pozíció záróára a vétel óta elért legmagasabb záróár alá 10%-kal esik, a teljes pozíciót a következő nyitóáron eladjuk. A bevétel készpénz marad a következő havi döntési napig. Ott a papír visszavásárolható a célsúlyra, ha még a célportfólióban van; a csúcsár ekkor újraindul. Az árak osztalék nélküli, splitekkel korrigált záróárak.
-3. **Súlyok fenntartása.** A havi készpénzből (befizetés, stop-bevétel, osztalék) előbb az alulsúlyozott papírokat vesszük (legfeljebb 3-at, a célhoz képesti legnagyobb hiány szerint). Eladás csak akkor történik, ha egy papír súlya a célsúly **25%-ánál** nagyobb mértékben eltér a céltól felfelé (például 4% célsúlyú papír 5%-nál több). Relatív sávot használunk, mert 20–30 papírnál egy fix 5 százalékpontos sáv sosem teljesülne. Az éves újrakalibráláskor a portfóliót teljesen az új célsúlyokra igazítjuk (a kiesők eladása is ide tartozik).
+3. **Súlyok fenntartása.** A havi készpénzből (befizetés, osztalék) előbb az alulsúlyozott papírokat vesszük (legfeljebb 3-at, a célhoz képesti legnagyobb hiány szerint); a stoppolt papírt a következő döntési napon, a saját bevételéből vesszük vissza, ezen a korláton kívül. Eladás csak akkor történik, ha egy papír súlya a célsúly **25%-ánál** nagyobb mértékben eltér a céltól felfelé (például 4% célsúlyú papír 5%-nál több). Relatív sávot használunk, mert 20–30 papírnál egy fix 5 százalékpontos sáv sosem teljesülne. Az éves újrakalibráláskor a portfóliót teljesen az új célsúlyokra igazítjuk (a kiesők eladása is ide tartozik).
 4. **Stop nélküli változat (P0)** összehasonlításként minden futásban megvan.
 
 ### Kockázati korlátok (alapértékek, konfigurálhatók)
@@ -322,7 +322,7 @@ A backtest és az éles mód **ugyanazt** a stratégiakódot hívja.
 | Adat | Elsődleges | Megjegyzés |
 |---|---|---|
 | Napi árfolyam, vállalati események | [Alpaca][alpaca-docs] | 2016-tól; a kivezetett papírok lefedettsége ellenőrizendő |
-| Fundamentumok | [SEC EDGAR][edgar-api] | beadási dátummal |
+| Fundamentumok | [SEC EDGAR][edgar-api] | beadási dátummal; historikus adat csak itt van, ezért a backtesztek erre támaszkodnak. Az éles (prod) portfólió-összeállítás a Yahoo Finance adatait használja, ha elérhetők |
 | Hosszú osztaléktörténet | Yahoo Finance (yfinance) | az 1–2. szűrőhöz, EDGAR-ral szúrópróbaszerűen összevetve |
 | Devizaárfolyam | [EKB][ecb-fx] | |
 | Kamatok | [ÁKK][akk], [FRED][fred-tbill] | |
