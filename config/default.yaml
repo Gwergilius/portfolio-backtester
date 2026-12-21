@@ -11,3 +11,20 @@ max_debt_to_equity: 1.0  # hard filter: not applied to Financials
 weight_quality: 0.35
 weight_valuation: 0.30
 weight_dividend: 0.35
+
+# Portfolio simulator (milestone M2, see specification.md, chapter 3).
+simulation:
+  initial_huf: 1000000
+  monthly_huf: 0          # optional monthly deposit; 0 so that deposits do not distort returns
+  stop: 0.10              # trailing stop; null disables it (variant P0)
+  band: 0.25              # rebalancing band, relative to the target weight; null disables it
+  max_buys: 3             # buys per monthly decision
+  max_weight: 0.15        # one stock
+  max_sector_weight: 0.30 # one sector
+  costs:
+    commission_per_share: 0.0035   # USD, IBKR tiered
+    commission_min_usd: 0.35
+    fx_fee: 0.0003                 # currency conversion
+    slippage: 0.0005               # ASSUMPTION: the specification gives no figure
+    dividend_tax: 0.30             # US withholding
+    tbsz_monthly_fee_huf: 2000

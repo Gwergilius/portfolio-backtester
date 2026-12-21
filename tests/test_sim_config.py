@@ -1,0 +1,19 @@
+"""Tests for the simulation configuration."""
+from datetime import date
+from pathlib import Path
+
+from backtester.sim.config import load_run_config
+
+
+def test_defaults_from_yaml():
+    cfg = load_run_config(Path("config/default.yaml"), date(2020, 1, 2), date(2025, 12, 31))
+    assert (cfg.initial_huf, cfg.monthly_huf, cfg.stop, cfg.band) == (1_000_000, 0, 0.10, 0.25)
+    assert (cfg.max_buys, cfg.max_weight, cfg.max_sector_weight) == (3, 0.15, 0.30)
+    assert (cfg.costs.commission_per_share, cfg.costs.commission_min_usd) == (0.0035, 0.35)
+    assert (cfg.costs.fx_fee, cfg.costs.dividend_tax, cfg.costs.tbsz_monthly_fee_huf) == (0.0003, 0.30, 2000)
+    assert cfg.costs.slippage == 0.0005
+
+
+def test_overrides_replace_fields():
+    cfg = load_run_config(Path("config/default.yaml"), date(2020, 1, 2), date(2020, 12, 31), monthly_huf=100_000, stop=None)
+    assert cfg.monthly_huf == 100_000 and cfg.stop is None
