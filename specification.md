@@ -390,5 +390,6 @@ Score normalisation (for example percentile rank), source of sector classificati
 - RSI mean reversion from lecture 9.
 - European stocks or UCITS ETFs (needs a data source other than Alpaca).
 - Monthly signal by e-mail from a scheduled run.
+- **M4 experiment: recalibration every 6 months** instead of every year (selection and optimisation), crossed with the weighting (fixed 1/N and the selection rule) and with the recalibration periods 6, 12 and 24 months, reported as separate variants with the number of variants tried. Background: in M3 the 6-month variant looked worse only because the selection rule picked poor methods; with fixed 1/N the periods were within noise (6 months +28.8%, 1 year +24.6%, 2 years +27.4%). The M3 base case stays at 1 year; a change of the base case would need a new held-out year or a new period.
 
 > This document describes a learning project. It is not investment or tax advice.

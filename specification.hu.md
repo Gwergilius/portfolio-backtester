@@ -389,5 +389,6 @@ A pontszámok normalizálása (például percentilis rang), a szektorbesorolás 
 - RSI mean reversion a 9. alkalom alapján.
 - Európai részvények vagy UCITS ETF-ek (Alpaca-n kívüli adatforrással).
 - Havi jelzés e-mailben, ütemezett futtatással.
+- **M4 kísérlet: félévenkénti újrakalibrálás** (válogatás és optimalizálás) az éves helyett, keresztbe a súlyozással (rögzített 1/N és a kiválasztási szabály) és a 6, 12, 24 hónapos periódusokkal, külön változatokként, a kipróbált változatok számával jelentve. Háttér: az M3-ban a 6 hónapos változat csak azért tűnt rosszabbnak, mert a kiválasztási szabály gyenge módszereket választott; rögzített 1/N-nel a periódusok zajon belül voltak (6 hónap +28,8%, 1 év +24,6%, 2 év +27,4%). Az M3 alapesete marad az 1 év; az alapeset cseréjéhez új held-out év vagy új időszak kellene.
 
 > Ez a dokumentum tanulási projekt leírása, nem befektetési vagy adótanácsadás.
