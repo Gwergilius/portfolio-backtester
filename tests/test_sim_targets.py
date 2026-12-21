@@ -21,7 +21,7 @@ def test_equal_weights_below_cap_leaves_cash():
 
 def test_equal_weights_thirty_stocks():
     weights = equal_weights(date(2024, 1, 2), [f"T{i}" for i in range(30)], 0.15)
-    assert set(weights.values()) == {pytest.approx(1 / 30)}
+    assert len(weights) == 30 and all(w == pytest.approx(1 / 30) for w in weights.values())
 
 
 def test_equal_weights_empty():
