@@ -18,11 +18,15 @@ from backtester.fundamentals import trim_facts
 from backtester.government import load_yields
 from backtester.retry import with_retries
 from backtester.settings import Settings, load_settings
+from backtester.sim.benchmarks import etf_result
 from backtester.sim.config import load_run_config
+from backtester.sim.experiments import build_variants, run_variants, summarise_variants
 from backtester.sim.data import load_fx, load_tbill, split_adjusted
 from backtester.sim.reference import actual_return, load_reference_weights
+from backtester.sim.report_m3 import write_experiment_outputs, write_report_tables
 from backtester.sim.runner import PERIODS, SimMarket, run_all, summarise_all, write_outputs
 from backtester.sim.targets import load_universe_lists
+from backtester.sim.weighting import load_weighting_config
 from backtester.universe import Providers, build_month
 
 REASONS = ["no_cik", "no_price", "stale_price", "missing_data"]
@@ -160,6 +164,35 @@ def _backtest(args, providers: Providers | None, market: SimMarket | None) -> in
     return 0
 
 
+def _experiments(args, providers: Providers | None, market: SimMarket | None) -> int:
+    """Run the one-dimension-at-a-time variants for one period and write the tables and charts."""
+    lists = load_universe_lists(args.universe) if args.universe.is_dir() else {}
+    if not lists:
+        raise SystemExit(f"no universe_YYYY-MM.csv files in {args.universe}")
+    if args.period == "heldout" and not (args.out / "variants_test.csv").is_file():
+        raise SystemExit("run the experiments on the test years first: the base case is frozen there")
+    start, end = PERIODS[args.period]
+    if providers is None or market is None:
+        from dotenv import load_dotenv
+
+        load_dotenv()
+        settings = load_settings(args.config, os.environ)
+        providers = providers or real_providers(settings)
+        market = market or real_market(settings)
+    config = load_run_config(args.config, start, end)
+    bars, warnings = _load_bars(providers, _universe_tickers(lists, start, end) | {"SPY"}, end)
+    variants = build_variants(heldout=args.period == "heldout")
+    results, policies = run_variants(bars, market, lists, config, variants, load_weighting_config(args.config))
+    summaries, b3 = summarise_variants(results, bars, market, config)
+    notes = [f"Variants tried: {len(variants)}.", "Every run starts with HUF 1,000,000; the deposit variants add to it."]
+    write_experiment_outputs(args.out, args.period, results, summaries, b3, etf_result(bars, market.fx, config, "SPY"),
+                             variants, policies, notes, warnings)
+    for warning in warnings:
+        print(f"warning: {warning}", file=sys.stderr)
+    print(f"wrote {args.out / ('variants_' + args.period + '.csv')}", flush=True)
+    return 0
+
+
 def main(argv: list[str] | None = None, providers: Providers | None = None, market: SimMarket | None = None) -> int:
     """Entry point; `providers` and `market` let tests inject fakes instead of the network-backed ones."""
     parser = argparse.ArgumentParser(prog="backtester")
@@ -175,9 +208,22 @@ def main(argv: list[str] | None = None, providers: Providers | None = None, mark
     run.add_argument("--out", type=Path, required=True, help="output folder")
     run.add_argument("--monthly-huf", type=float, default=0.0, help="monthly deposit of the base runs (default 0)")
     run.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
+    experiments = commands.add_parser("experiments", help="run the one-dimension-at-a-time variants for one period")
+    experiments.add_argument("--universe", type=Path, required=True, help="folder with the universe_YYYY-MM.csv files")
+    experiments.add_argument("--period", choices=sorted(PERIODS), required=True, help="test (2020-2025) or heldout (2026)")
+    experiments.add_argument("--out", type=Path, required=True, help="output folder")
+    experiments.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
+    report = commands.add_parser("report", help="write the report tables from the experiment outputs")
+    report.add_argument("--folder", type=Path, required=True, help="the experiments output folder")
     args = parser.parse_args(argv)
     if args.command == "backtest":
         return _backtest(args, providers, market)
+    if args.command == "experiments":
+        return _experiments(args, providers, market)
+    if args.command == "report":
+        write_report_tables(args.folder)
+        print(f"wrote {args.folder / 'report_tables.md'}", flush=True)
+        return 0
     if args.last < args.first:
         parser.error("--to must not be before --from")
 
