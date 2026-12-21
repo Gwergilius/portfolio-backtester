@@ -18,6 +18,8 @@ simulation:
   monthly_huf: 0          # optional monthly deposit; 0 so that deposits do not distort returns
   stop: 0.10              # trailing stop; null disables it (variant P0)
   band: 0.25              # rebalancing band, relative to the target weight; null disables it
+  recalibration_months: 12  # weights are recomputed every this many months (6, 12 or 24)
+  fractional: true        # false buys whole shares only
   max_buys: 3             # buys per monthly decision
   max_weight: 0.15        # one stock
   max_sector_weight: 0.30 # one sector
@@ -28,3 +30,12 @@ simulation:
     slippage: 0.0005               # ASSUMPTION: the specification gives no figure
     dividend_tax: 0.30             # US withholding
     tbsz_monthly_fee_huf: 2000
+
+# Weighting methods (milestone M3, see specification.md, section 5.2).
+weighting:
+  window_years: 3         # estimation window; its last year is the inner test of the selection rule
+  inner_test_days: 365    # calendar days of the inner test at the end of the window
+  min_history_days: 500   # fewer daily returns: the stock takes its 1/N share and is not optimised
+  shrinkage: 0.1          # covariance shrinkage towards its diagonal
+  michaud_samples: 100    # resamples of Michaud's method
+  seed: 42                # fixed seed, so that runs repeat

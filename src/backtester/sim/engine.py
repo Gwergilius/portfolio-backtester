@@ -9,7 +9,7 @@ import pandas as pd
 from backtester.sim.config import RunConfig
 from backtester.sim.data import FxRates
 from backtester.sim.ledger import Fill, Ledger
-from backtester.sim.targets import WeightFn, equal_weights
+from backtester.sim.targets import WeightFn, buy_limit, equal_weights
 
 ORDER_COLUMNS = ["date", "ticker", "side", "reason", "shares", "price"]
 TRADE_COLUMNS = ["ticker", "entry", "exit", "cost", "proceeds", "open"]
@@ -93,6 +93,8 @@ class _Engine:
         self.bars = {t: frame.reindex(days) for t, frame in bars.items()}
         self.open = {t: frame["open"].to_numpy(float) for t, frame in self.bars.items()}
         self.close = {t: frame["close"].to_numpy(float) for t, frame in self.bars.items()}
+        self.lot = {t: (frame["lot"].ffill().fillna(1.0) if "lot" in frame else pd.Series(1.0, index=frame.index)).to_numpy(float)
+                    for t, frame in self.bars.items()}
         self.last_close = {t: frame["close"].ffill().to_numpy(float) for t, frame in self.bars.items()}
         self.dividend = {t: frame["dividend"].fillna(0.0).to_numpy(float) for t, frame in self.bars.items()}
         self.eurusd = fx.eurusd.reindex(days, method="ffill").to_numpy(float)
@@ -197,9 +199,15 @@ class _Engine:
             if held <= 0:
                 return  # already closed, e.g. a dropped stock that was also stopped
             shares = held if order.shares is None else min(order.shares, held)
-            fill = self.ledger.sell(ticker, shares, opening)
+            if not self.config.fractional and order.shares is not None:  # a part of a position: whole real shares
+                lot = self.lot[ticker][i]
+                shares = float(np.floor(shares / lot + 1e-9)) * lot
+                if shares <= 0:
+                    return
+            fill = self.ledger.sell(ticker, shares, opening, lot=self.lot[ticker][i])
         else:
-            fill = self.ledger.buy(ticker, order.budget_usd, opening, self.usdhuf[i])
+            fill = self.ledger.buy(ticker, order.budget_usd, opening, self.usdhuf[i], self.config.fractional,
+                                    self.lot[ticker][i])
             if fill is None:
                 return
         self._book(fill, order, i)
@@ -261,9 +269,14 @@ class _Engine:
             if need_usd <= 1e-9:
                 return
             price = self.open[ticker][i] * (1 - costs.slippage)
+            per_share = costs.commission_per_share / self.lot[ticker][i]  # per adjusted share
             wanted = max((need_usd + costs.commission_min_usd) / price,
-                         need_usd / max(price - costs.commission_per_share, 1e-12))
-            fill = self.ledger.sell(ticker, min(wanted, self.ledger.shares[ticker]), self.open[ticker][i])
+                         need_usd / max(price - per_share, 1e-12))
+            if not self.config.fractional:  # whole real shares, rounded up so that the fee is covered
+                lot = self.lot[ticker][i]
+                wanted = float(np.ceil(wanted / lot - 1e-9)) * lot
+            fill = self.ledger.sell(ticker, min(wanted, self.ledger.shares[ticker]), self.open[ticker][i],
+                                    lot=self.lot[ticker][i])
             self._book(fill, _Order(ticker, "sell", "fee"), i)
             need_usd -= fill.shares * fill.price - fill.commission_usd
 
@@ -274,13 +287,14 @@ class _Engine:
             self.state.missing[ticker] = missing
             if missing >= 5:
                 last = self.last_close[ticker][i]
-                fill = self.ledger.sell(ticker, self.ledger.shares[ticker], last, slippage=0.0)
+                fill = self.ledger.sell(ticker, self.ledger.shares[ticker], last, slippage=0.0, lot=self.lot[ticker][i])
                 self._book(fill, _Order(ticker, "sell", "delisted"), i)
                 self.warnings.append(f"{self.days[i].date()}: {ticker} delisted, closed at its last close {last}")
 
     # ------------------------------------------------------------------ decisions
     def _decide(self, i: int) -> None:
-        recalibrate = i == 0 or self.months[i].month == 1
+        month = self.months[i]
+        recalibrate = i == 0 or (month.year * 12 + month.month - 1) % self.config.recalibration_months == 0
         if recalibrate:
             self._set_targets(i)
         total, values = self._valuation(i)
@@ -320,8 +334,13 @@ class _Engine:
                 continue
             excess = values[ticker] - self.state.targets[ticker] * total
             if excess > 1e-9 * total:
-                orders.append(_Order(ticker, "sell", "recalibration", shares=excess / self.last_close[ticker][i]))
-                after[ticker] = values[ticker] - excess
+                shares = excess / self.last_close[ticker][i]
+                if not self.config.fractional:  # plan the sale the way it will execute: whole real shares
+                    lot = self.lot[ticker][i]
+                    shares = float(np.floor(shares / lot + 1e-9)) * lot
+                if shares > 0:
+                    orders.append(_Order(ticker, "sell", "recalibration", shares=shares))
+                    after[ticker] = values[ticker] - shares * self.last_close[ticker][i]
         sectors = self._sector_values(after)
         for ticker in sorted(set(self.state.targets) - self.pending):
             wanted = self.state.targets[ticker] * total - after.get(ticker, 0.0)
@@ -394,9 +413,8 @@ class _Engine:
                sectors: dict[str, float]) -> float:
         """Reduce a buy so that neither the stock nor its sector exceeds its weight limit."""
         key = self.state.sector_of.get(ticker, ticker)
-        room_stock = self.config.max_weight * total - values.get(ticker, 0.0)
-        room_sector = self.config.max_sector_weight * total - sectors.get(key, 0.0)
-        amount = max(0.0, min(wanted, room_stock, room_sector))
+        amount = buy_limit(wanted, values.get(ticker, 0.0), sectors.get(key, 0.0), total,
+                           self.config.max_weight, self.config.max_sector_weight)
         values[ticker] = values.get(ticker, 0.0) + amount
         sectors[key] = sectors.get(key, 0.0) + amount
         return amount

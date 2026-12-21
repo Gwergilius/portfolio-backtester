@@ -13,6 +13,7 @@ from backtester.sim.data import FxRates
 from backtester.sim.engine import RunResult, run_backtest
 from backtester.sim.reference import replay_result
 from backtester.sim.summary import compare, equity_curve, summarise
+from backtester.sim.targets import WeightFn, equal_weights
 
 PERIODS = {"test": (date(2020, 1, 2), date(2025, 12, 31)), "heldout": (date(2026, 1, 2), date(2026, 12, 15))}
 MONTHLY_VARIANT_HUF = 100_000.0
@@ -29,13 +30,17 @@ class SimMarket:
 
 
 def run_all(bars: dict[str, pd.DataFrame], market: SimMarket, universe: dict[pd.Period, pd.Series],
-            config: RunConfig, r1_weights: dict[str, float] | None = None) -> dict[str, RunResult]:
-    """Run every strategy and benchmark of the comparison; ``-D`` runs carry the monthly deposit."""
+            config: RunConfig, r1_weights: dict[str, float] | None = None,
+            weights: WeightFn = equal_weights) -> dict[str, RunResult]:
+    """Run every strategy and benchmark of the comparison; ``-D`` runs carry the monthly deposit.
+
+    ``weights`` is the weighting of the P runs (1/N by default, the M2 behaviour).
+    """
     with_deposit = replace(config, monthly_huf=MONTHLY_VARIANT_HUF)
     results = {
-        "P1": run_backtest(bars, market.fx, universe, config),
-        "P0": run_backtest(bars, market.fx, universe, replace(config, stop=None)),
-        "P1-D": run_backtest(bars, market.fx, universe, with_deposit),
+        "P1": run_backtest(bars, market.fx, universe, config, weights),
+        "P0": run_backtest(bars, market.fx, universe, replace(config, stop=None), weights),
+        "P1-D": run_backtest(bars, market.fx, universe, with_deposit, weights),
     }
     days = results["P1"].value_eur.index
     for suffix, cfg in (("", config), ("-D", with_deposit)):

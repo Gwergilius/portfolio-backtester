@@ -27,3 +27,9 @@ def equal_weights(as_of: date, tickers: Sequence[str], max_weight: float) -> dic
         return {}
     weight = min(1 / len(tickers), max_weight)
     return {ticker: weight for ticker in tickers}
+
+
+def buy_limit(wanted: float, stock_value: float, sector_value: float, total: float,
+              max_weight: float, max_sector_weight: float) -> float:
+    """Reduce a buy so that neither the stock nor its sector exceeds its weight limit (the engine's rule)."""
+    return max(0.0, min(wanted, max_weight * total - stock_value, max_sector_weight * total - sector_value))

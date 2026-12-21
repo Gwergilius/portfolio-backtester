@@ -1,4 +1,6 @@
 """The `backtest` command with fake providers (offline)."""
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -96,3 +98,54 @@ def test_stale_cached_bars_are_refreshed(tmp_path, universe_folder, monkeypatch,
     assert run(tmp_path, universe_folder, "heldout", providers) == 0
     assert {"AAA", "BBB", "CCC", "SPY"} <= set(providers.prices.refreshed)
     assert "refreshing" in capsys.readouterr().out
+
+
+def run_experiments(tmp_path, universe_folder, period):
+    argv = ["experiments", "--universe", str(universe_folder), "--period", period, "--out", str(tmp_path / "out")]
+    return main(argv, providers=FakeProviders(), market=fake_market())
+
+
+def test_cli_experiments_runs_on_injected_providers(tmp_path, universe_folder, monkeypatch):
+    monkeypatch.setenv("BACKTESTER_DATA_DIR", str(tmp_path / "data"))
+    assert run_experiments(tmp_path, universe_folder, "test") == 0
+    table = pd.read_csv(tmp_path / "out" / "variants_test.csv")
+    assert len(table) == 22 and table["total_return"].notna().all()
+    assert (tmp_path / "out" / "equity_test.png").is_file()
+
+
+def test_cli_experiments_heldout_requires_the_test_run_first(tmp_path, universe_folder, monkeypatch):
+    monkeypatch.setenv("BACKTESTER_DATA_DIR", str(tmp_path / "data"))
+    with pytest.raises(SystemExit):
+        run_experiments(tmp_path, universe_folder, "heldout")
+    assert run_experiments(tmp_path, universe_folder, "test") == 0
+    assert run_experiments(tmp_path, universe_folder, "heldout") == 0
+    assert len(pd.read_csv(tmp_path / "out" / "variants_heldout.csv")) == 7
+
+
+def test_cli_report_writes_the_tables_of_both_periods(tmp_path, universe_folder, monkeypatch):
+    monkeypatch.setenv("BACKTESTER_DATA_DIR", str(tmp_path / "data"))
+    run_experiments(tmp_path, universe_folder, "test")
+    assert main(["report", "--folder", str(tmp_path / "out")], providers=FakeProviders(), market=fake_market()) == 0
+    assert "Variants tried: 22" in (tmp_path / "out" / "report_tables.md").read_text(encoding="utf-8")
+
+
+def test_universe_tickers_include_the_july_lists_when_asked():
+    from datetime import date
+
+    from backtester.cli import _universe_tickers
+
+    lists = {pd.Period("2020-01", "M"): pd.Series({"A": "S"}), pd.Period("2020-07", "M"): pd.Series({"B": "S"}),
+             pd.Period("2021-01", "M"): pd.Series({"C": "S"})}
+    assert _universe_tickers(lists, date(2020, 1, 2), date(2021, 12, 31)) == {"A", "C"}
+    assert _universe_tickers(lists, date(2020, 1, 2), date(2021, 12, 31), months=(1, 7)) == {"A", "B", "C"}
+
+
+def test_cli_experiments_heldout_requires_the_same_configuration_as_the_test_run(tmp_path, universe_folder, monkeypatch):
+    monkeypatch.setenv("BACKTESTER_DATA_DIR", str(tmp_path / "data"))
+    assert run_experiments(tmp_path, universe_folder, "test") == 0
+    other = tmp_path / "other.yaml"
+    other.write_text(Path("config/default.yaml").read_text(encoding="utf-8").replace("stop: 0.10", "stop: 0.15"), encoding="utf-8")
+    argv = ["experiments", "--universe", str(universe_folder), "--period", "heldout", "--out", str(tmp_path / "out"),
+            "--config", str(other)]
+    with pytest.raises(SystemExit, match="configuration"):
+        main(argv, providers=FakeProviders(), market=fake_market())

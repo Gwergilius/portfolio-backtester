@@ -76,8 +76,8 @@ def tbill_result(deposits_huf: pd.Series, tbill: pd.Series, fx: FxRates, fx_fee:
 def etf_result(bars: dict[str, pd.DataFrame], fx: FxRates, config: RunConfig, ticker: str = "SPY") -> RunResult:
     """B3: the engine with a single always-held name, no stop, no band and no weight limits.
 
-    The ETF price already carries the expense ratio; its dividends carry the same withholding as the stocks.
+    B3 buys fractional shares whatever the run's setting (specification 6). The ETF price already carries the expense ratio; its dividends carry the same withholding as the stocks.
     """
-    single = replace(config, stop=None, band=None, max_weight=1.0, max_sector_weight=1.0)
+    single = replace(config, stop=None, band=None, max_weight=1.0, max_sector_weight=1.0, fractional=True)
     universe = {pd.Period(config.start, freq="M"): pd.Series({ticker: "ETF"}, dtype=object)}
     return run_backtest({ticker: bars[ticker]}, fx, universe, single)

@@ -138,14 +138,17 @@ def split_adjusted(bars: pd.DataFrame, splits: pd.Series, dividends: pd.Series) 
     """
     ratios = splits.sort_index()
     prices = bars[["open", "close"]].astype(float).copy()
+    lot = pd.Series(1.0, index=prices.index)  # adjusted shares per real share on each date
     for ex_date, ratio in ratios.items():
         prices.loc[prices.index < ex_date] /= ratio
+        lot[lot.index < ex_date] *= ratio
     paid = pd.Series(0.0, index=prices.index)
     for day, amount in dividends.items():
         position = prices.index.searchsorted(day)
         if position < len(prices.index):
             paid.iloc[position] += amount
     prices["dividend"] = paid
+    prices["lot"] = lot
     return prices
 
 

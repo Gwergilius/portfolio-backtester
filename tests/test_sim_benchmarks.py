@@ -77,3 +77,14 @@ def test_etf_result_is_one_name_without_stop():
     assert set(res.orders["ticker"]) == {"SPY"} and res.orders.query("reason == 'stop'").empty
     assert res.orders.query("reason == 'rebalance'").empty
     assert res.orders["shares"].iloc[0] == pytest.approx(10.0)  # the whole USD 1000 despite max_weight 0.15
+
+
+def test_the_etf_benchmark_always_buys_fractional_shares():
+    from dataclasses import replace
+
+    from sim_helpers import bars, config, fx
+    from backtester.sim.benchmarks import etf_result
+
+    days = ["2024-01-02", "2024-01-03"]
+    res = etf_result({"SPY": bars([7, 7], [7, 7], days)}, fx(), replace(config(), fractional=False), "SPY")
+    assert not float(res.orders["shares"].iloc[0]).is_integer()

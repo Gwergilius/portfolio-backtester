@@ -34,6 +34,13 @@ class RunConfig:
     max_weight: float
     max_sector_weight: float
     costs: CostModel
+    recalibration_months: int = 12  # weights are recomputed when (year * 12 + month - 1) is a multiple of this
+    fractional: bool = True  # False buys whole shares only
+
+
+def recalibration_calendar_months(period: int) -> tuple[int, ...]:
+    """Calendar months of the universe lists a recalibration period needs (12 and 24: January only)."""
+    return tuple(month for month in range(1, 13) if (month - 1) % period == 0) if period < 12 else (1,)
 
 
 def load_run_config(path: Path, start: date, end: date, **overrides) -> RunConfig:
@@ -53,5 +60,7 @@ def load_run_config(path: Path, start: date, end: date, **overrides) -> RunConfi
         max_weight=float(raw["max_weight"]),
         max_sector_weight=float(raw["max_sector_weight"]),
         costs=costs,
+        recalibration_months=int(raw.get("recalibration_months", 12)),
+        fractional=bool(raw.get("fractional", True)),
     )
     return replace(config, **overrides)

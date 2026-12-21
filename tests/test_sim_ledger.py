@@ -105,3 +105,43 @@ def test_sell_without_slippage_fills_at_the_given_price():
     led = ledger_holding("A", shares=10, usd=0)
     fill = led.sell("A", 10, open_price=100.0, slippage=0.0)
     assert fill.price == 100.0 and fill.slippage_usd == 0.0
+
+
+def test_a_whole_share_buy_rounds_down_and_returns_none_below_one_share():
+    led = Ledger(COSTS)
+    led.cash["USD"] = 1050.0
+    fill = led.buy("A", 1050.0, 100.0, 400.0, fractional=False)
+    assert fill.shares == 10.0 and led.cash["USD"] > 0
+    assert Ledger(COSTS).buy("A", 50.0, 100.0, 400.0, fractional=False) is None
+
+
+def test_a_whole_share_buy_counts_real_shares_by_the_lot():
+    led = Ledger(COSTS)
+    led.cash["USD"] = 60.0
+    assert led.buy("A", 60.0, 25.0, 400.0, fractional=False, lot=4.0) is None  # a real share costs 100
+    led.cash["USD"] = 260.0
+    fill = led.buy("A", 260.0, 25.0, 400.0, fractional=False, lot=4.0)
+    assert fill.shares == 8.0
+
+
+def test_commission_is_charged_per_real_share_across_a_split():
+    led = ledger_holding("A", shares=4000.0, usd=0.0)  # 1000 real shares at a lot of 4
+    fill = led.sell("A", 4000.0, open_price=25.0, slippage=0.0, lot=4.0)
+    assert fill.commission_usd == pytest.approx(3.5)  # 1000 real shares * 0.0035, not 4000 * 0.0035
+    led = Ledger(COSTS)
+    led.cash["USD"] = 100_000.0
+    bought = led.buy("A", 100_000.0, 25.0, 400.0, lot=4.0)
+    assert bought.commission_usd == pytest.approx(bought.shares / 4 * 0.0035)
+
+
+@pytest.mark.parametrize("lot,real_price,budget", [(20.0, 100.0, 600.35), (20.0, 100.0, 600.34), (4.0, 100.0, 1_000.0),
+                                                  (1.0, 33.3, 5_000.0), (2.0, 640.0, 12_345.0), (20.0, 5.0, 100_000.0)])
+@pytest.mark.parametrize("slippage", [0.0, 0.0005])
+def test_whole_share_affordability_matches_the_exact_real_share_count(lot, real_price, budget, slippage):
+    costs = CostModel(0.0035, 0.35, 0.0, slippage, 0.0, 0.0)
+    led = Ledger(costs)
+    led.cash["USD"] = budget
+    fill = led.buy("A", budget, real_price / lot, 400.0, fractional=False, lot=lot)
+    unit = real_price * (1 + slippage)
+    exact = max(n for n in range(int(budget // unit) + 2) if n == 0 or n * unit + max(0.35, 0.0035 * n) <= budget + 1e-9)
+    assert (0 if fill is None else round(fill.shares / lot)) == exact
