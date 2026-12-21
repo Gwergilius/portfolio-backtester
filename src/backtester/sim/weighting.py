@@ -196,6 +196,28 @@ def make_methods(cfg: WeightingConfig) -> dict[str, Method]:
     }
 
 
+def cap_sectors(weights: pd.Series, sectors: pd.Series | dict, max_sector_weight: float,
+                fixed: pd.Series | None = None) -> pd.Series:
+    """Scale down the stocks of every sector above ``max_sector_weight``; the excess stays cash.
+
+    This is what the engine's buy limit does. A stock without a sector counts as a sector of its own.
+    ``fixed`` holds weights that do not scale (other holdings) but count toward the sector totals.
+    """
+    sectors = pd.Series(sectors)
+    key = pd.Series({t: sectors.get(t, t) for t in weights.index})
+    result = weights.astype(float).copy()
+    fixed_by_sector: dict = {}
+    if fixed is not None:
+        for t, w in fixed.items():
+            fixed_by_sector[sectors.get(t, t)] = fixed_by_sector.get(sectors.get(t, t), 0.0) + float(w)
+    for sector, members in key.groupby(key).groups.items():
+        total = float(weights[members].sum())
+        room = max(0.0, max_sector_weight - fixed_by_sector.get(sector, 0.0))
+        if total > room and total > 0:
+            result[members] = weights[members] * room / total
+    return result
+
+
 def inner_sharpe(returns: pd.DataFrame, weights: pd.Series, rf: float, extra: pd.Series | None = None) -> float:
     """Annualised Sharpe ratio of the constant-weight daily portfolio; the part not invested earns nothing.
 
@@ -211,13 +233,15 @@ def inner_sharpe(returns: pd.DataFrame, weights: pd.Series, rf: float, extra: pd
 
 def select_method(returns: pd.DataFrame, max_weight: float, rf: float, methods: dict[str, Method],
                   cfg: WeightingConfig, others: tuple[pd.DataFrame, pd.Series] | None = None,
-                  budget: float = 1.0) -> tuple[str, pd.Series]:
+                  budget: float = 1.0, feasible: Callable[[pd.Series], pd.Series] | None = None
+                  ) -> tuple[str, pd.Series]:
     """Choose the method by the inner test: fitted before the last ``inner_test_days``, scored on them.
 
     A method is used only if its inner Sharpe ratio beats that of 1/N; of those the best wins, else ``"equal"``.
     The returned weights are refitted on the whole window. The methods are fitted on ``returns`` only, but
     scored on the actual allocation: their weights times ``budget`` plus the fixed holdings ``others``
-    (returns and weights of the stocks that are not optimised).
+    (returns and weights of the stocks that are not optimised). ``feasible``, if given, maps an allocation to
+    the one the engine can actually hold (the sector cap), so every candidate and 1/N are scored on that.
     """
     cutoff = returns.index[-1] - pd.Timedelta(days=cfg.inner_test_days)
     train, test = returns[returns.index <= cutoff], returns[returns.index > cutoff]
@@ -229,7 +253,8 @@ def select_method(returns: pd.DataFrame, max_weight: float, rf: float, methods: 
             extra = (other_returns.reindex(test.index).fillna(0.0) * other_weights.reindex(other_returns.columns).fillna(0.0)).sum(axis=1)
 
         def score_of(method: Method) -> float:
-            return inner_sharpe(test, method(train, max_weight, rf) * budget, rf, extra)
+            allocation = method(train, max_weight, rf) * budget
+            return inner_sharpe(test, allocation if feasible is None else feasible(allocation), rf, extra)
 
         best_score = score_of(methods["equal"])
         for name, method in methods.items():
@@ -244,9 +269,15 @@ def select_method(returns: pd.DataFrame, max_weight: float, rf: float, methods: 
 class WeightingPolicy:
     """The engine's weight function: a fixed method or the selection rule, from data before the decision day."""
 
-    def __init__(self, close: pd.DataFrame, tbill: pd.Series, cfg: WeightingConfig, mode: str = "auto") -> None:
-        """``close`` holds split-adjusted closes per ticker; ``tbill`` the annual 3-month bill yield as a fraction."""
+    def __init__(self, close: pd.DataFrame, tbill: pd.Series, cfg: WeightingConfig, mode: str = "auto",
+                 sectors: dict[str, str] | None = None, max_sector_weight: float | None = None) -> None:
+        """``close`` holds split-adjusted closes per ticker; ``tbill`` the annual 3-month bill yield as a fraction.
+
+        With ``sectors`` and ``max_sector_weight`` the selection rule scores the allocations the engine can hold
+        under the sector cap. The weights the policy returns are not reduced: the engine's buy limit does that.
+        """
         self.close, self.tbill, self.cfg, self.mode = close, tbill, cfg, mode
+        self.sectors, self.max_sector_weight = sectors, max_sector_weight
         self.methods = make_methods(cfg)
         self.choices: dict[date, str] = {}
 
@@ -274,7 +305,13 @@ class WeightingPolicy:
             if self.mode == "auto":
                 fixed = [t for t in present if t not in eligible]
                 others = (window[fixed], pd.Series(min(1 / count, max_weight), index=fixed)) if fixed else None
-                choice, fitted = select_method(returns, cap, rf, self.methods, self.cfg, others, budget)
+                feasible = None
+                if self.sectors is not None and self.max_sector_weight is not None:
+                    fixed_weights = others[1] if others else None
+
+                    def feasible(allocation: pd.Series) -> pd.Series:
+                        return cap_sectors(allocation, self.sectors, self.max_sector_weight, fixed_weights)
+                choice, fitted = select_method(returns, cap, rf, self.methods, self.cfg, others, budget, feasible)
             else:
                 choice, fitted = self.mode, self.methods[self.mode](returns, cap, rf)
             weights.update({t: float(fitted[t] * budget) for t in eligible})

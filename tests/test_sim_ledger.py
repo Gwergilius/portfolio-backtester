@@ -132,3 +132,16 @@ def test_commission_is_charged_per_real_share_across_a_split():
     led.cash["USD"] = 100_000.0
     bought = led.buy("A", 100_000.0, 25.0, 400.0, lot=4.0)
     assert bought.commission_usd == pytest.approx(bought.shares / 4 * 0.0035)
+
+
+@pytest.mark.parametrize("lot,real_price,budget", [(20.0, 100.0, 600.35), (20.0, 100.0, 600.34), (4.0, 100.0, 1_000.0),
+                                                  (1.0, 33.3, 5_000.0), (2.0, 640.0, 12_345.0), (20.0, 5.0, 100_000.0)])
+@pytest.mark.parametrize("slippage", [0.0, 0.0005])
+def test_whole_share_affordability_matches_the_exact_real_share_count(lot, real_price, budget, slippage):
+    costs = CostModel(0.0035, 0.35, 0.0, slippage, 0.0, 0.0)
+    led = Ledger(costs)
+    led.cash["USD"] = budget
+    fill = led.buy("A", budget, real_price / lot, 400.0, fractional=False, lot=lot)
+    unit = real_price * (1 + slippage)
+    exact = max(n for n in range(int(budget // unit) + 2) if n == 0 or n * unit + max(0.35, 0.0035 * n) <= budget + 1e-9)
+    assert (0 if fill is None else round(fill.shares / lot)) == exact

@@ -277,3 +277,27 @@ def test_the_rule_scores_the_actual_allocation_including_the_fixed_holdings():
     name_plain, _ = select_method(returns, 1.0, 0.0, STUBS, CFG)
     name_actual, _ = select_method(returns, 1.0, 0.0, STUBS, CFG, others=(hedge, pd.Series({"E": 1.0})))
     assert name_plain == "equal" and name_actual == "tilt"  # the hedge reverses the ranking
+
+
+# ---------------------------------------------------------------- sector caps
+from backtester.sim.weighting import cap_sectors  # noqa: E402
+
+
+def test_cap_sectors_scales_an_overweight_sector_and_leaves_the_rest_cash():
+    weights = pd.Series({"A": 0.3, "B": 0.3, "C": 0.2, "D": 0.2})
+    sectors = pd.Series({"A": "X", "B": "X", "C": "Y", "D": "Y"})
+    result = cap_sectors(weights, sectors, 0.4)
+    assert result.to_dict() == pytest.approx({"A": 0.2, "B": 0.2, "C": 0.2, "D": 0.2})
+
+
+def test_cap_sectors_treats_a_stock_without_a_sector_as_its_own_sector():
+    result = cap_sectors(pd.Series({"A": 0.5, "B": 0.5}), pd.Series({"A": "X"}), 0.3)
+    assert result.to_dict() == pytest.approx({"A": 0.3, "B": 0.3})
+
+
+def test_the_rule_scores_candidates_and_the_yardstick_on_feasible_allocations():
+    returns = two_stocks(0.003)
+    name_plain, _ = select_method(returns, 1.0, 0.0, STUBS, CFG)
+    no_a = lambda w: w.where(w <= 0.6, 0.0)  # noqa: E731 - a constraint that cannot hold a 90% position
+    name_feasible, _ = select_method(returns, 1.0, 0.0, STUBS, CFG, feasible=no_a)
+    assert name_plain == "tilt" and name_feasible == "equal"
