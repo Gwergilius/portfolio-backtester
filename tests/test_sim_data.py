@@ -1,9 +1,10 @@
 """Tests for the simulator's market data helpers."""
 import pandas as pd
 import pytest
+import requests
 
 from backtester.cache import DataCache, EmptyDataError
-from backtester.sim.data import load_bars, load_fx, load_tbill, parse_ecb_history, parse_fred_series, split_adjusted
+from backtester.sim.data import fetch_tbill_text, load_bars, load_fx, load_tbill, parse_ecb_history, parse_fred_series, split_adjusted
 
 
 def _bars(open_, close, dates):
@@ -88,3 +89,19 @@ def test_load_bars_combines_prices_splits_and_dividends():
     out = load_bars(_Prices(), _Dividends(), ["AAA"])
     assert list(out) == ["AAA"] and list(out["AAA"].columns) == ["open", "close", "dividend"]
     assert out["AAA"]["dividend"].sum() == 0.5
+
+
+def test_tbill_text_falls_back_to_yahoo_when_fred_is_refused():
+    def fred(url):
+        raise requests.HTTPError("403 Forbidden")
+
+    yahoo = lambda: pd.Series([4.28, 4.30], index=pd.to_datetime(["2024-01-02", "2024-01-03"]))  # noqa: E731
+    series = parse_fred_series(fetch_tbill_text(fred, yahoo))
+    assert list(series) == pytest.approx([0.0428, 0.0430]) and series.index[0] == pd.Timestamp("2024-01-02")
+
+
+def test_tbill_text_prefers_fred_when_it_answers():
+    def yahoo():
+        raise AssertionError("must not be called")
+
+    assert fetch_tbill_text(lambda url: "DATE,DTB3\n2024-01-02,5.0\n", yahoo) == "DATE,DTB3\n2024-01-02,5.0\n"

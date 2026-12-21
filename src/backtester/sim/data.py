@@ -47,6 +47,31 @@ def _download(url: str) -> str:
     return response.text
 
 
+def _fred_once(url: str) -> str:
+    """One short attempt: FRED refuses some networks outright, which retrying cannot fix."""
+    response = requests.get(url, timeout=20)
+    response.raise_for_status()
+    return response.text
+
+
+def _yahoo_irx() -> pd.Series:
+    """The 13-week T-bill discount rate (Yahoo ``^IRX``, in percent) by day; the lecture 9 prototype's source."""
+    import yfinance as yf
+
+    close = yf.Ticker("^IRX").history(period="max")["Close"].dropna()
+    close.index = pd.DatetimeIndex(close.index).tz_localize(None).normalize()
+    return close
+
+
+def fetch_tbill_text(fred: Callable[[str], str], yahoo: Callable[[], pd.Series]) -> str:
+    """FRED's DTB3 CSV text, or the same layout built from Yahoo ``^IRX`` when FRED refuses the request."""
+    try:
+        return fred(FRED_URL)
+    except requests.RequestException:
+        close = yahoo()
+        return "DATE,DTB3\n" + "".join(f"{day:%Y-%m-%d},{value}\n" for day, value in close.items())
+
+
 def _cached_text(cache: DataCache, key: str, url: str, download: Callable[[str], str] | None) -> str:
     fetch = download or with_retries(_download)
     def load() -> dict:
@@ -62,8 +87,9 @@ def load_fx(cache: DataCache, download: Callable[[str], str] | None = None) -> F
 
 
 def load_tbill(cache: DataCache, download: Callable[[str], str] | None = None) -> pd.Series:
-    """FRED 3-month T-bill rates as fractions, downloaded once and cached."""
-    return parse_fred_series(_cached_text(cache, "rates/fred_dtb3", FRED_URL, download))
+    """FRED 3-month T-bill rates as fractions, downloaded once and cached (Yahoo ``^IRX`` if FRED refuses)."""
+    fetch = download or (lambda url: fetch_tbill_text(_fred_once, _yahoo_irx))
+    return parse_fred_series(_cached_text(cache, "rates/fred_dtb3", FRED_URL, fetch))
 
 
 def split_adjusted(bars: pd.DataFrame, splits: pd.Series, dividends: pd.Series) -> pd.DataFrame:
