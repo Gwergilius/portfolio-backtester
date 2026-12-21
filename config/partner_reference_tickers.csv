@@ -1,0 +1,21 @@
+isin,ticker,include,note
+IE00B4BNMY34,ACN,yes,
+US02079K3059,GOOGL,yes,
+US0231351067,AMZN,yes,
+US0378331005,AAPL,yes,
+US0530151036,ADP,yes,
+IL0010824113,CHKP,yes,
+US22266T1097,CPNG,yes,
+IE0032077012,QQQ,yes,proxy: Invesco Nasdaq-100 ETF (EUR line) replaced by the US-listed Nasdaq-100 ETF
+US3377381088,FISV,yes,verify: the statement says FI; Fiserv trades as FISV on Nasdaq since 2025
+US48581R2058,KSPI,yes,
+US30303M1027,META,yes,
+US5949181045,MSFT,yes,
+US64110L1061,NFLX,yes,
+US68389X1054,ORCL,yes,
+DE0007164600,SAP,yes,proxy: the US-listed ADR stands in for the EUR line; verify
+US81141R1005,SE,yes,
+US4642872919,IXN,yes,proxy: iShares Global Tech ETF stands in for the iShares S&P Global IT ETF; verify
+US2546871060,DIS,yes,
+NL0015000IY2,,no,EUR listing only; no US price data
+US92826C8394,V,yes,
