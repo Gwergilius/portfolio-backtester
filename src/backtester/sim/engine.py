@@ -353,9 +353,13 @@ class _Engine:
             if not np.isnan(self.close[t][i])
         }
         ranked = sorted((t for t, s in shortfalls.items() if s > 0), key=lambda t: (-shortfalls[t], t))
+        # A stopped stock is bought back from its own sale proceeds: no limit on the count. Only the buys
+        # from the monthly cash are limited to ``max_buys``.
+        rebuys = [t for t in ranked if t in self.state.stopped]
+        chosen = rebuys + [t for t in ranked if t not in self.state.stopped][: self.config.max_buys]
         sectors = self._sector_values(values)
         orders = []
-        for ticker in ranked[: self.config.max_buys]:
+        for ticker in chosen:
             amount = self._limit(ticker, min(shortfalls[ticker], cash), total, values, sectors)
             if amount > 0:
                 reason = "rebuy" if ticker in self.state.stopped else "deposit"

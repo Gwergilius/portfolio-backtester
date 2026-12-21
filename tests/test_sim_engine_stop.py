@@ -1,5 +1,6 @@
 """Trailing stop, rebuy on the next decision day and the no-stop variant (P0)."""
 import pandas as pd
+import pytest
 from sim_helpers import bars, config, fx, universe
 
 from backtester.sim.engine import run_backtest
@@ -48,3 +49,24 @@ def test_peak_restarts_after_rebuy():
     opens = [10, 10, 10, 10.5, 10, 10, 9, 9]
     res = run_a(closes, opens, FEB_DAYS, stop=0.10)
     assert len(res.orders.query("reason == 'stop'")) == 1 and len(res.orders.query("reason == 'rebuy'")) == 1
+
+
+def test_rebuys_after_stops_are_not_limited_to_three_buys():
+    # four stocks are stopped together; each is bought back from its own sale proceeds, so all four return
+    days = ["2024-01-02", "2024-01-03", "2024-01-04", "2024-01-05", "2024-02-01", "2024-02-02"]
+    data = {t: bars([10, 10, 10, 8, 8, 8], [10, 10, 8, 8, 8, 8], days) for t in "ABCD"}
+    lists = universe(("2024-01", dict.fromkeys("ABCD", "S")))
+    res = run_backtest(data, fx(), lists, config(stop=0.10, max_buys=3))
+    assert len(res.orders.query("reason == 'stop'")) == 4
+    assert sorted(res.orders.query("reason == 'rebuy'")["ticker"]) == ["A", "B", "C", "D"]
+    assert res.cash_eur.iloc[-1] == pytest.approx(0.0, abs=1e-9)
+
+
+def test_deposit_buys_stay_limited_to_three_next_to_rebuys():
+    days = ["2024-01-02", "2024-01-03", "2024-01-04", "2024-01-05", "2024-02-01", "2024-02-02"]
+    data = {t: bars([10, 10, 10, 10, 10, 10], [10, 10, 10, 10, 10, 10], days) for t in "ABCDE"}
+    data["A"] = bars([10, 10, 10, 8, 8, 8], [10, 10, 8, 8, 8, 8], days)  # only A is stopped
+    lists = universe(("2024-01", dict.fromkeys("ABCDE", "S")))
+    res = run_backtest(data, fx(), lists, config(stop=0.10, max_buys=3, monthly_huf=400_000))
+    assert list(res.orders.query("reason == 'rebuy'")["ticker"]) == ["A"]
+    assert len(res.orders.query("reason == 'deposit'")) <= 3
