@@ -63,7 +63,7 @@ The full table of the 22 variants is in `output/m3/report_tables.md` (generated 
 ![Total return by trailing stop][fig-stop]
 
 **Other dimensions.**
-- Recalibration every 6 months +12.9%, every year +23.9%, every 2 years +27.5%: the 6-month variant traded less (629 trades against 703) and still returned less, so the cause is the composition and timing of the July lists, not trading costs; this was not investigated further.
+- Recalibration every 6 months +12.9%, every year +23.9%, every 2 years +27.5%: this ordering comes from the selection rule, not from the frequency. In the 6-month variant the rule chose a method other than 1/N at 6 of 12 recalibrations (max Sharpe three times, HRP, minimum variance, inverse volatility), and those picks did worse; the variant also traded less (629 trades against 703), so costs are not the cause. Re-run afterwards with 1/N fixed (a check, not one of the 22 variants, and not used for any choice), the returns are 6 months +28.8%, 1 year +24.6%, 2 years +27.4% (without a stop +79.2%, +71.6%, +87.5%): no pattern, differences of the size of noise.
 - Band: none +25.3%, 10% +21.7%, 25% +23.9%, 50% +25.0%: no effect worth a conclusion.
 - Monthly deposit (50-400 thousand HUF): +29.6% to +26.9% total return (time-weighted), almost flat; the average cash share rises from 17% to 24% because at most 3 buys a month limit how fast a deposit is invested.
 - Whole shares only: **-3.3%**, with 69% of the money idle. At about USD 100 per stock in a HUF 1 M account many shares are unaffordable; fractional shares are essential at this size.

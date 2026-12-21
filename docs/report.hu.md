@@ -63,7 +63,7 @@ A 22 változat teljes táblája az `output/m3/report_tables.hu.md` fájlban van 
 ![Összhozam trailing stop szerint][fig-stop]
 
 **További dimenziók.**
-- Újrakalibrálás 6 havonta +12,9%, évente +23,9%, kétévente +27,5%: a 6 hónapos változat kevesebbet kereskedett (629 ügylet 703 ellenében), mégis kevesebbet hozott, így az ok a júliusi listák összetétele és időzítése, nem a kereskedési költség; ezt nem vizsgáltuk tovább.
+- Újrakalibrálás 6 havonta +12,9%, évente +23,9%, kétévente +27,5%: ez a sorrend a kiválasztási szabályból jön, nem a gyakoriságból. A 6 hónapos változatban a szabály a 12 újrakalibrálásból 6-nál az 1/N-től eltérő módszert választott (háromszor max Sharpe, egyszer HRP, minimum variancia, inverz volatilitás), és ezek a döntések rosszabbul teljesítettek; a változat kevesebbet is kereskedett (629 ügylet 703 ellenében), így nem a költség az ok. Utólag, rögzített 1/N-nel újrafuttatva (ellenőrzés, nem része a 22 változatnak, és semmilyen döntés nem épül rá) az eredmény 6 hónap +28,8%, 1 év +24,6%, 2 év +27,4% (stop nélkül +79,2%, +71,6%, +87,5%): nincs mintázat, a különbségek zajnagyságúak.
 - Sáv: nincs +25,3%, 10% +21,7%, 25% +23,9%, 50% +25,0%: nincs következtetésre érdemes hatás.
 - Havi befizetés (50–400 ezer Ft): +29,6%-tól +26,9%-ig összhozam (idősúlyozott), szinte lapos; az átlagos készpénzarány 17%-ról 24%-ra nő, mert a havi legfeljebb 3 vétel korlátozza a befizetés befektetésének sebességét.
 - Csak egész részvény: **-3,3%**, a pénz 69%-a tétlen. Papíronként kb. 100 USD-nál egy 1 M Ft-os számlán sok részvény megfizethetetlen; ekkora méretnél a törtrészvény nélkülözhetetlen.
