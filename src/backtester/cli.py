@@ -91,11 +91,11 @@ def real_market(settings: Settings) -> SimMarket:
     return SimMarket(load_fx(cache), load_tbill(cache), load_yields(PROJECT / "data" / "mnb_benchmark_yields.xls"))
 
 
-def _universe_tickers(lists: dict, start: date, end: date) -> set[str]:
-    """Tickers of the January lists in the period and of the list in force at its start."""
+def _universe_tickers(lists: dict, start: date, end: date, months: tuple[int, ...] = (1,)) -> set[str]:
+    """Tickers of the lists of the given calendar ``months`` in the period and of the list in force at its start."""
     first, last = pd.Period(start, freq="M"), pd.Period(end, freq="M")
     governing = [p for p in lists if p <= first]
-    chosen = [p for p in lists if first <= p <= last and p.month == 1]
+    chosen = [p for p in lists if first <= p <= last and p.month in months]
     if governing:
         chosen.append(max(governing))
     return {ticker for period in chosen for ticker in lists[period].index}
@@ -180,7 +180,7 @@ def _experiments(args, providers: Providers | None, market: SimMarket | None) ->
         providers = providers or real_providers(settings)
         market = market or real_market(settings)
     config = load_run_config(args.config, start, end)
-    bars, warnings = _load_bars(providers, _universe_tickers(lists, start, end) | {"SPY"}, end)
+    bars, warnings = _load_bars(providers, _universe_tickers(lists, start, end, months=(1, 7)) | {"SPY"}, end)
     variants = build_variants(heldout=args.period == "heldout")
     results, policies = run_variants(bars, market, lists, config, variants, load_weighting_config(args.config))
     summaries, b3 = summarise_variants(results, bars, market, config)

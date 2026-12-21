@@ -125,3 +125,14 @@ def test_cli_report_writes_the_tables_of_both_periods(tmp_path, universe_folder,
     run_experiments(tmp_path, universe_folder, "test")
     assert main(["report", "--folder", str(tmp_path / "out")], providers=FakeProviders(), market=fake_market()) == 0
     assert "Variants tried: 22" in (tmp_path / "out" / "report_tables.md").read_text(encoding="utf-8")
+
+
+def test_universe_tickers_include_the_july_lists_when_asked():
+    from datetime import date
+
+    from backtester.cli import _universe_tickers
+
+    lists = {pd.Period("2020-01", "M"): pd.Series({"A": "S"}), pd.Period("2020-07", "M"): pd.Series({"B": "S"}),
+             pd.Period("2021-01", "M"): pd.Series({"C": "S"})}
+    assert _universe_tickers(lists, date(2020, 1, 2), date(2021, 12, 31)) == {"A", "C"}
+    assert _universe_tickers(lists, date(2020, 1, 2), date(2021, 12, 31), months=(1, 7)) == {"A", "B", "C"}
