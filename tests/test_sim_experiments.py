@@ -128,3 +128,17 @@ def test_each_variant_is_compared_with_the_benchmark_of_its_own_deposit_and_tax(
     assert b3s["deposit=50000"]["total_deposits_eur"] > b3s["base"]["total_deposits_eur"]
     assert b3s["dividend_tax=15%"]["dividend_tax_eur"] < b3s["base"]["dividend_tax_eur"]
     assert b3s["shares=whole"]["total_return"] == pytest.approx(b3s["base"]["total_return"])  # B3 stays fractional
+
+
+def test_the_grid_is_built_around_the_configured_base_values():
+    cfg = config(stop=0.05, band=None, recalibration_months=24, monthly_huf=100_000.0, fractional=False,
+                 costs=replace(DEFAULT_COSTS, dividend_tax=0.15))
+    variants = build_variants(base=cfg)
+    names = [v.name for v in variants]
+    assert len(variants) == 22 and len(names) == len(set(names))
+    assert "stop=10%" in names and "stop=5%" not in names
+    assert "band=25%" in names and "band=none" not in names
+    assert "recalibration=12" in names and "recalibration=24" not in names
+    assert "deposit=0" in names and "deposit=100000" not in names
+    assert "shares=fractional" in names and "shares=whole" not in names
+    assert "dividend_tax=30%" in names and "dividend_tax=15%" not in names

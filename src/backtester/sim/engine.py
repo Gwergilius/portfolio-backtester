@@ -332,8 +332,13 @@ class _Engine:
                 continue
             excess = values[ticker] - self.state.targets[ticker] * total
             if excess > 1e-9 * total:
-                orders.append(_Order(ticker, "sell", "recalibration", shares=excess / self.last_close[ticker][i]))
-                after[ticker] = values[ticker] - excess
+                shares = excess / self.last_close[ticker][i]
+                if not self.config.fractional:  # plan the sale the way it will execute: whole real shares
+                    lot = self.lot[ticker][i]
+                    shares = float(np.floor(shares / lot + 1e-9)) * lot
+                if shares > 0:
+                    orders.append(_Order(ticker, "sell", "recalibration", shares=shares))
+                    after[ticker] = values[ticker] - shares * self.last_close[ticker][i]
         sectors = self._sector_values(after)
         for ticker in sorted(set(self.state.targets) - self.pending):
             wanted = self.state.targets[ticker] * total - after.get(ticker, 0.0)

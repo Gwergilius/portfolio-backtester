@@ -196,31 +196,46 @@ def make_methods(cfg: WeightingConfig) -> dict[str, Method]:
     }
 
 
-def inner_sharpe(returns: pd.DataFrame, weights: pd.Series, rf: float) -> float:
-    """Annualised Sharpe ratio of the constant-weight daily portfolio; the part not invested earns nothing."""
+def inner_sharpe(returns: pd.DataFrame, weights: pd.Series, rf: float, extra: pd.Series | None = None) -> float:
+    """Annualised Sharpe ratio of the constant-weight daily portfolio; the part not invested earns nothing.
+
+    ``extra`` is the daily return contribution of holdings outside ``returns`` (already weighted).
+    """
     portfolio = (returns.fillna(0.0) * weights.reindex(returns.columns).fillna(0.0)).sum(axis=1)
+    if extra is not None:
+        portfolio = portfolio + extra.reindex(portfolio.index).fillna(0.0)
     excess = portfolio - rf / TRADING_DAYS
     spread = float(excess.std())
     return 0.0 if spread <= 0 or not np.isfinite(spread) else float(excess.mean() / spread * np.sqrt(TRADING_DAYS))
 
 
 def select_method(returns: pd.DataFrame, max_weight: float, rf: float, methods: dict[str, Method],
-                  cfg: WeightingConfig) -> tuple[str, pd.Series]:
+                  cfg: WeightingConfig, others: tuple[pd.DataFrame, pd.Series] | None = None,
+                  budget: float = 1.0) -> tuple[str, pd.Series]:
     """Choose the method by the inner test: fitted before the last ``inner_test_days``, scored on them.
 
     A method is used only if its inner Sharpe ratio beats that of 1/N; of those the best wins, else ``"equal"``.
-    The returned weights are refitted on the whole window.
+    The returned weights are refitted on the whole window. The methods are fitted on ``returns`` only, but
+    scored on the actual allocation: their weights times ``budget`` plus the fixed holdings ``others``
+    (returns and weights of the stocks that are not optimised).
     """
     cutoff = returns.index[-1] - pd.Timedelta(days=cfg.inner_test_days)
     train, test = returns[returns.index <= cutoff], returns[returns.index > cutoff]
     best, best_score = "equal", None
     if len(train) > 1 and len(test) > 1:
-        yardstick = inner_sharpe(test, methods["equal"](train, max_weight, rf), rf)
-        best_score = yardstick
+        extra = None
+        if others is not None:
+            other_returns, other_weights = others
+            extra = (other_returns.reindex(test.index).fillna(0.0) * other_weights.reindex(other_returns.columns).fillna(0.0)).sum(axis=1)
+
+        def score_of(method: Method) -> float:
+            return inner_sharpe(test, method(train, max_weight, rf) * budget, rf, extra)
+
+        best_score = score_of(methods["equal"])
         for name, method in methods.items():
             if name == "equal":
                 continue
-            score = inner_sharpe(test, method(train, max_weight, rf), rf)
+            score = score_of(method)
             if score > best_score:
                 best, best_score = name, score
     return best, methods[best](returns, max_weight, rf)
@@ -257,7 +272,9 @@ class WeightingPolicy:
             budget = len(eligible) / count
             cap = min(1.0, max_weight / budget)  # the cap of one stock, as a share of the eligible budget
             if self.mode == "auto":
-                choice, fitted = select_method(returns, cap, rf, self.methods, self.cfg)
+                fixed = [t for t in present if t not in eligible]
+                others = (window[fixed], pd.Series(min(1 / count, max_weight), index=fixed)) if fixed else None
+                choice, fitted = select_method(returns, cap, rf, self.methods, self.cfg, others, budget)
             else:
                 choice, fitted = self.mode, self.methods[self.mode](returns, cap, rf)
             weights.update({t: float(fitted[t] * budget) for t in eligible})

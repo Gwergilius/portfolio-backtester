@@ -217,3 +217,21 @@ def test_whole_shares_are_counted_in_point_in_time_units_across_a_split():
     res = run_backtest({"A": frame}, fx(), universe(("2024-01", {"A": "S"})),
                        config(initial_huf=104_000.0, fractional=False))
     assert list(res.orders["shares"]) == [8.0]
+
+
+def test_whole_share_recalibration_plans_buys_around_the_rounded_sales():
+    from backtester.sim.engine import _Engine
+
+    days = ["2024-01-02", "2024-01-03"]
+    data = {"A": bars([17] * 2, [17] * 2, days), "B": bars([10] * 2, [10] * 2, days), "C": bars([10] * 2, [10] * 2, days)}
+    lists = universe(("2024-01", {"A": "S", "B": "T", "C": "S"}))
+    engine = _Engine(data, fx(), lists, config(fractional=False, max_sector_weight=0.5), lambda d, t, m: {})
+    engine.state.sector_of = {"A": "S", "B": "T", "C": "S"}
+    engine.state.targets = {"A": 0.2, "B": 0.4, "C": 0.4}
+    engine.ledger.shares.update({"A": 50.0, "B": 30.0})
+    total, values = engine._valuation(0)
+    orders = engine._recalibrate(0, total, values)
+    sale = next(o for o in orders if o.ticker == "A")
+    buy = next(o for o in orders if o.ticker == "C")
+    assert sale.shares == 36.0  # 36.47 planned, whole shares
+    assert buy.budget_usd <= 0.5 * total - (850 - 36 * 17) + 1e-9  # the sector room after the rounded sale

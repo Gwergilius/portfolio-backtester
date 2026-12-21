@@ -269,3 +269,11 @@ def test_the_cap_applies_to_the_whole_portfolio_not_to_the_eligible_subset():
     weights = policy(close.index[-5].date(), tickers, 0.15)
     assert weights["LOW"] == pytest.approx(0.15, abs=1e-3) and weights["HIGH"] == pytest.approx(0.05, abs=1e-3)
     assert weights["NEW0"] == pytest.approx(0.1)
+
+
+def test_the_rule_scores_the_actual_allocation_including_the_fixed_holdings():
+    returns = two_stocks(-0.003)
+    hedge = pd.DataFrame({"E": -1.4 * returns["A"]})  # a fixed holding that hedges stock A
+    name_plain, _ = select_method(returns, 1.0, 0.0, STUBS, CFG)
+    name_actual, _ = select_method(returns, 1.0, 0.0, STUBS, CFG, others=(hedge, pd.Series({"E": 1.0})))
+    assert name_plain == "equal" and name_actual == "tilt"  # the hedge reverses the ranking

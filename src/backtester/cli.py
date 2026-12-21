@@ -182,7 +182,7 @@ def _experiments(args, providers: Providers | None, market: SimMarket | None) ->
     config = load_run_config(args.config, start, end)
     months = tuple(sorted({*recalibration_calendar_months(config.recalibration_months), 1, 7}))  # the 6-month variant
     bars, warnings = _load_bars(providers, _universe_tickers(lists, start, end, months=months) | {"SPY"}, end)
-    variants = build_variants(heldout=args.period == "heldout")
+    variants = build_variants(config, heldout=args.period == "heldout")
     results, policies = run_variants(bars, market, lists, config, variants, load_weighting_config(args.config))
     summaries, b3s = summarise_variants(results, bars, market, config, variants)
     notes = [f"Variants tried: {len(variants)}.", "Every run starts with HUF 1,000,000; the deposit variants add to it."]

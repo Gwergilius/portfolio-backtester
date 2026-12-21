@@ -35,20 +35,39 @@ class Variant:
 BASE = Variant("base", "base", {}, "auto")
 
 
-def build_variants(heldout: bool = False) -> list[Variant]:
-    """The base case followed by one-dimension-at-a-time values; the held-out year gets the weighting ones only."""
+def _grid(base: RunConfig | None) -> list[tuple[str, list[tuple[str, str, object]]]]:
+    """Per dimension the specified values as (label, config key, value), dropping the one equal to the base."""
+    base_costs = None if base is None else base.costs
+    current = {
+        "stop": 0.10 if base is None else base.stop, "recalibration_months": 12 if base is None else base.recalibration_months,
+        "band": 0.25 if base is None else base.band, "monthly_huf": 0.0 if base is None else base.monthly_huf,
+        "fractional": True if base is None else base.fractional,
+        "dividend_tax": 0.30 if base_costs is None else base_costs.dividend_tax,
+    }
+    dimensions = [
+        ("stop", "stop", [("none", None), ("5%", 0.05), ("10%", 0.10), ("15%", 0.15), ("20%", 0.20)]),
+        ("recalibration", "recalibration_months", [("6", 6), ("12", 12), ("24", 24)]),
+        ("band", "band", [("none", None), ("10%", 0.10), ("25%", 0.25), ("50%", 0.50)]),
+        ("deposit", "monthly_huf", [(str(a), float(a)) for a in (0, 50_000, 100_000, 200_000, 400_000)]),
+        ("shares", "fractional", [("fractional", True), ("whole", False)]),
+        ("dividend_tax", "dividend_tax", [("30%", 0.30), ("15%", 0.15)]),
+    ]
+    return [(name, [(label, key, value) for label, value in values if value != current[key]])
+            for name, key, values in dimensions]
+
+
+def build_variants(base: RunConfig | None = None, heldout: bool = False) -> list[Variant]:
+    """The base case followed by one-dimension-at-a-time values around ``base`` (the specified defaults if ``None``).
+
+    The held-out year gets the weighting variants only.
+    """
     variants = [BASE] + [Variant("weighting", mode, {}, mode) for mode in WEIGHTING_MODES]
     if heldout:
         return variants
-    variants += [Variant("stop", label, {"stop": value}) for label, value in
-                 [("none", None), ("5%", 0.05), ("15%", 0.15), ("20%", 0.20)]]
-    variants += [Variant("recalibration", str(months), {"recalibration_months": months}) for months in (6, 24)]
-    variants += [Variant("band", label, {"band": value}) for label, value in
-                 [("none", None), ("10%", 0.10), ("50%", 0.50)]]
-    variants += [Variant("deposit", str(amount), {"monthly_huf": float(amount)}) for amount in
-                 (50_000, 100_000, 200_000, 400_000)]
-    variants += [Variant("shares", "whole", {"fractional": False}),
-                 Variant("dividend_tax", "15%", {"dividend_tax": 0.15})]
+    keys = {"stop": "stop", "recalibration": "recalibration_months", "band": "band", "deposit": "monthly_huf",
+            "shares": "fractional", "dividend_tax": "dividend_tax"}
+    for dimension, values in _grid(base):
+        variants += [Variant(dimension, label, {keys[dimension]: value}) for label, _, value in values]
     return variants
 
 
