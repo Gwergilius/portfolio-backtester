@@ -54,16 +54,16 @@ A B3 (SPY) **+96,2%**-ot hozott (XIRR 11,9%, legnagyobb visszaesés -33,4%). Sem
 
 A 22 változat teljes táblája az `output/m3/report_tables.hu.md` fájlban van (a `python -m backtester.cli report --folder output/m3` állítja elő).
 
-**Súlyozás.** Egyik módszer sem javított egyértelműen az 1/N-en. A minimum variancia kicsit jobb volt (+1,9 pont, kisebb visszaesés, és kb. 190 EUR-val alacsonyabb díj, mert kevesebb papírt tart); a HRP, a max Sharpe és a Michaud rosszabb volt. A kiválasztási szabály 2021-ben a max Sharpe-ot, 2022-ben a HRP-t választotta, mindkettő veszített utána, a másik négy évben az 1/N-t; a szabály eredménye (23,90%) így kicsit az egyszerű 1/N (24,56%) alatt van. Egyéves belső teszt túl rövid a módszerek megkülönböztetéséhez.
+**Súlyozás.** Egyik módszer sem javított egyértelműen az 1/N-en. A minimum variancia kicsit jobb volt (+1,9 pont, kisebb visszaesés, és kb. 190 EUR-val alacsonyabb díj, 751 helyett 312 ügylettel); a HRP, a max Sharpe és a Michaud rosszabb volt. A kiválasztási szabály 2021-ben a max Sharpe-ot, 2022-ben a HRP-t választotta, mindkettő veszített utána, a másik négy évben az 1/N-t; a szabály eredménye (23,90%) így kicsit az egyszerű 1/N (24,56%) alatt van. Egyéves belső teszt túl rövid a módszerek megkülönböztetéséhez.
 
 ![Összhozam súlyozási módszerenként][fig-weighting]
 
-**Trailing stop.** Ez a legfontosabb dimenzió, és az eredmény lejtő, nem fennsík: 5% stop +0,2%, 10% +23,9%, 15% +31,7%, 20% +56,1%, stop nélkül +60,0% a kiválasztási szabály mellett (sima 1/N-nel a README P0 oszlopa +71,6%). Minél szorosabb a stop, annál több az ügylet (5%: 881 EUR díj) és annál több a készpénzben álló pénz (5%: 36%). A stop a legnagyobb visszaesést csak -33%-ról -26% és -24% közé csökkentette.
+**Trailing stop.** Ez a legfontosabb dimenzió, és az eredmény lejtő, nem fennsík: 5% stop +0,2%, 10% +23,9%, 15% +31,7%, 20% +56,1%, stop nélkül +60,0% a kiválasztási szabály mellett (sima 1/N-nel a README P0 oszlopa +71,6%). Minél szorosabb a stop, annál több az ügylet (5%: 881 EUR díj) és annál több a készpénzben álló pénz (5%: 36%). A stop a legnagyobb visszaesést csak -33%-ról -24% (5% stop) és -27% (a 10%-os alap) közé csökkentette.
 
 ![Összhozam trailing stop szerint][fig-stop]
 
 **További dimenziók.**
-- Újrakalibrálás 6 havonta +12,9%, évente +23,9%, kétévente +27,5%: a gyakoribb újrakalibrálás csak ügyletet ad hozzá.
+- Újrakalibrálás 6 havonta +12,9%, évente +23,9%, kétévente +27,5%: a 6 hónapos változat kevesebbet kereskedett (629 ügylet 703 ellenében), mégis kevesebbet hozott, így az ok a júliusi listák összetétele és időzítése, nem a kereskedési költség; ezt nem vizsgáltuk tovább.
 - Sáv: nincs +25,3%, 10% +21,7%, 25% +23,9%, 50% +25,0%: nincs következtetésre érdemes hatás.
 - Havi befizetés (50–400 ezer Ft): +29,6%-tól +26,9%-ig összhozam (idősúlyozott), szinte lapos; az átlagos készpénzarány 17%-ról 24%-ra nő, mert a havi legfeljebb 3 vétel korlátozza a befizetés befektetésének sebességét.
 - Csak egész részvény: **-3,3%**, a pénz 69%-a tétlen. Papíronként kb. 100 USD-nál egy 1 M Ft-os számlán sok részvény megfizethetetlen; ekkora méretnél a törtrészvény nélkülözhetetlen.
@@ -98,6 +98,8 @@ A módszerek sorrendje a tesztévek ellentéte: a HRP, a Michaud és a max Sharp
 - **A számla kicsi:** a 2000 Ft-os havi TBSZ-díj, a jutalékok és az egész részvényes hatások nagyon nyomnak; nagyobb számlánál az eredmény más lenne.
 - **Feltevések:** csúszás 0,05%; Yahoo az FX-hez és a 3 hónapos kincstárjegyhez (a kiszolgált ECB-fájl elavult volt, a FRED megtagadta a letöltést); a B1 az MNB hozamfájlt használja az ÁKK referenciahozam helyett; a B2 a diszkontrátát írja jóvá 360 napos alapon; az R1 ticker-megfeleltetés vázlat ETF-helyettesítőkkel.
 - **Univerzum-lefedettség:** az M1-nek ismert hiányai vannak; az adat nélküli papírok készpénz maradnak, és a figyelmeztetésekben szerepelnek.
+- **A max Sharpe és a Michaud csökkentett kockázatmentes rátát használ:** a specifikáció minden becsült hozam alatti rátát kér, és kb. 30 papírnál a legalacsonyabb 3 éves átlag általában erősen negatív, ezért a rátát ez a minimum (mínusz 0,1 pont) helyettesíti a kincstárjegy-hozam helyett. E két sor így inkább a minimum varianciához hasonló portfóliót ír le, mint a tankönyvi érintési portfóliót. Más olvasat (a rátát csak akkor csökkenteni, ha a legmagasabb becsült hozamot meghaladja) megváltoztatná ezeket a sorokat és a 2021-es választást; nem alkalmaztuk, mert a held-out év addigra már lefutott.
+- **Az egész részvényes változat pesszimista:** az a papír, amelynek kerete egy részvénynél kevesebbet vesz, kimarad, és nincs helyettesítő papír vagy egyrészvényes vétel, ezért a pénz 69%-a tétlen maradt. Azt mutatja, hogy ekkora számlánál a törtrészvény számít, nem azt, mekkora a veszteség egy okosabb egész-részvény szabállyal.
 - **Nincs statisztikai teszt** a különbségekre; 6 évnyi adattal a Sharpe-ok nagyon bizonytalanok.
 
 ## Következtetés
