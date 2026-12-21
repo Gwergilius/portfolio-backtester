@@ -67,3 +67,58 @@ def test_the_default_yaml_has_the_weighting_section():
 
     cfg = load_weighting_config(Path(__file__).parent.parent / "config" / "default.yaml")
     assert (cfg.window_years, cfg.inner_test_days, cfg.min_history_days, cfg.seed) == (3, 365, 500, 42)
+
+
+# ---------------------------------------------------------------- Task 2: optimisers
+from backtester.sim.weighting import WeightingConfig, make_methods, max_sharpe, michaud, min_variance  # noqa: E402
+
+CFG = WeightingConfig(window_years=3, inner_test_days=365, min_history_days=500, shrinkage=0.1,
+                      michaud_samples=20, seed=7)
+
+
+def random_returns(sigmas, means=None, days=750, seed=3) -> pd.DataFrame:
+    rng = np.random.default_rng(seed)
+    means = means or [0.0] * len(sigmas)
+    data = {f"S{i}": rng.normal(mu, sd, days) for i, (sd, mu) in enumerate(zip(sigmas, means))}
+    return pd.DataFrame(data)
+
+
+def test_min_variance_prefers_the_less_volatile_uncorrelated_stock():
+    weights = min_variance(random_returns([0.01, 0.03]), 1.0, 0.0, shrinkage=0.0)
+    assert weights["S0"] > 0.8
+
+
+@pytest.mark.parametrize("name", ["min_variance", "max_sharpe", "michaud"])
+@pytest.mark.parametrize("cap,count", [(0.4, 5), (0.15, 5), (0.15, 10)])
+def test_weights_respect_the_cap_for_every_optimiser(name, cap, count):
+    returns = random_returns([0.01 + 0.004 * i for i in range(count)], [0.0004 * i for i in range(count)])
+    weights = make_methods(CFG)[name](returns, cap, 0.02)
+    assert weights.max() <= cap + 1e-9 and weights.min() >= -1e-9
+    assert weights.sum() == pytest.approx(min(1.0, count * cap), abs=1e-6)
+
+
+@pytest.mark.parametrize("name", ["min_variance", "max_sharpe", "michaud"])
+def test_duplicate_columns_do_not_break_the_optimisers(name):
+    returns = random_returns([0.01, 0.02])
+    returns["COPY"] = returns["S0"]
+    weights = make_methods(CFG)[name](returns, 1.0, 0.0)
+    assert np.isfinite(weights.to_numpy()).all() and weights.sum() == pytest.approx(1.0, abs=1e-6)
+
+
+def test_max_sharpe_favours_the_higher_return_at_equal_risk():
+    returns = random_returns([0.01, 0.01], [0.001, 0.0002])
+    weights = max_sharpe(returns, 1.0, 0.0)
+    assert weights["S0"] > 0.6
+
+
+def test_max_sharpe_lowers_a_risk_free_rate_above_the_estimated_returns():
+    returns = random_returns([0.01, 0.01, 0.01], [0.0003, 0.0002, 0.0004])
+    weights = max_sharpe(returns, 1.0, 0.5)
+    assert np.isfinite(weights.to_numpy()).all() and weights.sum() == pytest.approx(1.0, abs=1e-6)
+
+
+def test_michaud_with_the_same_seed_is_deterministic_and_a_different_seed_differs():
+    returns = random_returns([0.01, 0.012, 0.015], [0.0004, 0.0003, 0.0005])
+    first = michaud(returns, 1.0, 0.0, samples=20, seed=1)
+    assert first.to_numpy() == pytest.approx(michaud(returns, 1.0, 0.0, samples=20, seed=1).to_numpy())
+    assert not np.allclose(first.to_numpy(), michaud(returns, 1.0, 0.0, samples=20, seed=2).to_numpy())
