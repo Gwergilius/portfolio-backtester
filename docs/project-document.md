@@ -116,7 +116,7 @@ Prototype result (10 hand-picked stocks, 2016–2026, monthly HUF 100,000, XTB-l
 | M1 | Data and point-in-time universe | **done** (merged, PR #1); results in the README |
 | M2 | Simulator, S1, benchmarks, metrics | **done** (PR #3): P1, P0, P1-D, B1–B3 and R1 on the M1 universe; results in the README |
 | M3 | Weighting methods, experiments, report | **done** on branch `feature/m3-weighting-and-report` (not yet merged): six methods and the selection rule, 22+7 variants, [report](report.md) |
-| M4 | S5, S6, S7; idea: recalibration every 6 months crossed with the weighting (specification, section 13) | not started |
+| M4 | S5, S6, S7; ideas: recalibration every 6 months crossed with the weighting, initial capital 1/5/10 M HUF, test period back to 2012 (specification, section 13) | not started |
 | M5 | Live mode (signal, Alpaca paper) | not started |
 
 For the exam, the specification calls M1–M3 plus at least one M4 strategy sufficient.
