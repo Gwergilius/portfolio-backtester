@@ -9,20 +9,28 @@ from pathlib import Path
 
 import pandas as pd
 
-from backtester.cache import DataCache
+from backtester.cache import DataCache, EmptyDataError
 from backtester.data.dividends import DividendStore, alpaca_dividend_loader, yfinance_dividend_loader
 from backtester.data.edgar import EdgarClient, load_cik_overrides
 from backtester.data.membership import download_membership
 from backtester.data.prices import PriceStore, alpaca_loaders, load_price_predecessors
 from backtester.fundamentals import trim_facts
+from backtester.government import load_yields
 from backtester.retry import with_retries
 from backtester.settings import Settings, load_settings
+from backtester.sim.config import load_run_config
+from backtester.sim.data import load_fx, load_tbill, split_adjusted
+from backtester.sim.reference import actual_return, load_reference_weights
+from backtester.sim.runner import PERIODS, SimMarket, run_all, summarise_all, write_outputs
+from backtester.sim.targets import load_universe_lists
 from backtester.universe import Providers, build_month
 
 REASONS = ["no_cik", "no_price", "stale_price", "missing_data"]
 DEFAULT_CONFIG = Path("config/default.yaml")
 OVERRIDES = Path("config/cik_overrides.csv")
 PREDECESSORS = Path("config/price_predecessors.csv")
+PROJECT = Path(__file__).resolve().parents[2]
+STALE_DAYS = 45  # cached bars ending this close before the period's end are refreshed
 
 
 def _month(text: str) -> pd.Period:
@@ -73,8 +81,87 @@ def _coverage_row(month: str, candidates: pd.DataFrame) -> dict:
     return row
 
 
-def main(argv: list[str] | None = None, providers: Providers | None = None) -> int:
-    """Entry point; `providers` lets tests inject fakes instead of the network-backed ones."""
+def real_market(settings: Settings) -> SimMarket:
+    """ECB rates, the FRED 3-month bill and the MNB yield curves (downloaded once, cached)."""
+    cache = DataCache(settings.data_dir)
+    return SimMarket(load_fx(cache), load_tbill(cache), load_yields(PROJECT / "data" / "mnb_benchmark_yields.xls"))
+
+
+def _universe_tickers(lists: dict, start: date, end: date) -> set[str]:
+    """Tickers of the January lists in the period and of the list in force at its start."""
+    first, last = pd.Period(start, freq="M"), pd.Period(end, freq="M")
+    governing = [p for p in lists if p <= first]
+    chosen = [p for p in lists if first <= p <= last and p.month == 1]
+    if governing:
+        chosen.append(max(governing))
+    return {ticker for period in chosen for ticker in lists[period].index}
+
+
+def _load_bars(providers: Providers, tickers: set[str], end: date) -> tuple[dict[str, pd.DataFrame], list[str]]:
+    """Split-adjusted bars per ticker; cached bars that stop shortly before ``end`` are fetched again."""
+    bars: dict[str, pd.DataFrame] = {}
+    warnings: list[str] = []
+    stop = pd.Timestamp(end)
+    for ticker in sorted(tickers):
+        try:
+            raw = providers.prices.bars(ticker)
+            dividends = providers.dividends.dividends(ticker)
+            last = raw.index.max()
+            if stop - pd.Timedelta(days=STALE_DAYS) <= last < stop - pd.Timedelta(days=3):
+                print(f"refreshing {ticker}: cached bars end {last.date()}, the period ends {end}", flush=True)
+                raw = providers.prices.bars(ticker, refresh=True)
+                dividends = providers.dividends.dividends(ticker, refresh=True)
+            bars[ticker] = split_adjusted(raw, providers.prices.splits(ticker), dividends)
+        except (EmptyDataError, KeyError, ValueError) as error:
+            warnings.append(f"no usable data for {ticker}: {error}")
+    return bars, warnings
+
+
+def _backtest(args, providers: Providers | None, market: SimMarket | None) -> int:
+    """Run the comparison of strategies and benchmarks for one period and write the files."""
+    lists = load_universe_lists(args.universe) if args.universe.is_dir() else {}
+    if not lists:
+        raise SystemExit(f"no universe_YYYY-MM.csv files in {args.universe}")
+    start, end = PERIODS[args.period]
+    if providers is None or market is None:
+        from dotenv import load_dotenv
+
+        load_dotenv()
+        settings = load_settings(args.config, os.environ)
+        providers = providers or real_providers(settings)
+        market = market or real_market(settings)
+    config = load_run_config(args.config, start, end, monthly_huf=args.monthly_huf)
+
+    tickers = _universe_tickers(lists, start, end) | {"SPY"}
+    notes = ["Every run starts with HUF 1,000,000; monthly deposit " f"HUF {args.monthly_huf:,.0f} (the -D runs: HUF 100,000)."]
+    r1_weights: dict[str, float] = {}
+    if args.period == "heldout":
+        r1_weights, excluded = load_reference_weights(PROJECT / "data" / "partner_reference_holdings.csv",
+                                                      PROJECT / "config" / "partner_reference_tickers.csv")
+        tickers |= set(r1_weights)
+    bars, warnings = _load_bars(providers, tickers, end)
+    if args.period == "heldout":
+        usable = {t: w for t, w in r1_weights.items() if t in bars}
+        excluded += [t for t in r1_weights if t not in bars]
+        r1_weights = {t: w / sum(usable.values()) for t, w in usable.items()}
+        actual = actual_return(PROJECT / "data" / "partner_reference_summary.csv")
+        notes += [
+            f"R1 actual (partner statement): total return {actual * 100:.2f}% in EUR over the same year.",
+            "Column R1 replays the statement's holdings at their weights as a fixed portfolio (an approximation, "
+            "costs and dividends are ours); only total return is comparable. Left out: " + (", ".join(excluded) or "nothing") + ".",
+            "The held-out year is one year in one market regime: an example, not proof.",
+        ]
+    results = run_all(bars, market, lists, config, r1_weights or None)
+    summaries = summarise_all(results, market, config)
+    write_outputs(args.out, args.period, results, summaries, notes, warnings)
+    for warning in warnings:
+        print(f"warning: {warning}", file=sys.stderr)
+    print(f"wrote {args.out / ('summary_' + args.period + '.md')}", flush=True)
+    return 0
+
+
+def main(argv: list[str] | None = None, providers: Providers | None = None, market: SimMarket | None = None) -> int:
+    """Entry point; `providers` and `market` let tests inject fakes instead of the network-backed ones."""
     parser = argparse.ArgumentParser(prog="backtester")
     commands = parser.add_subparsers(dest="command", required=True)
     build = commands.add_parser("build-universe", help="build the monthly universe files")
@@ -82,7 +169,15 @@ def main(argv: list[str] | None = None, providers: Providers | None = None) -> i
     build.add_argument("--to", dest="last", type=_month, required=True, help="last month, YYYY-MM")
     build.add_argument("--out", type=Path, required=True, help="output folder")
     build.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
+    run = commands.add_parser("backtest", help="compare the strategies and benchmarks for one period")
+    run.add_argument("--universe", type=Path, required=True, help="folder with the universe_YYYY-MM.csv files")
+    run.add_argument("--period", choices=sorted(PERIODS), required=True, help="test (2020-2025) or heldout (2026)")
+    run.add_argument("--out", type=Path, required=True, help="output folder")
+    run.add_argument("--monthly-huf", type=float, default=0.0, help="monthly deposit of the base runs (default 0)")
+    run.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
     args = parser.parse_args(argv)
+    if args.command == "backtest":
+        return _backtest(args, providers, market)
     if args.last < args.first:
         parser.error("--to must not be before --from")
 

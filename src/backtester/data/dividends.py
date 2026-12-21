@@ -27,7 +27,7 @@ class DividendStore:
         self._loader = loader
         self._fallback = fallback
 
-    def _document(self, ticker: str) -> dict:
+    def _document(self, ticker: str, refresh: bool = False) -> dict:
         def load() -> dict:
             source = "yfinance"
             try:
@@ -39,11 +39,14 @@ class DividendStore:
             return {"source": source,
                     "dividends": [[ts.strftime("%Y-%m-%d"), float(v)] for ts, v in series.items()]}
 
-        return self._cache.json(f"dividends/{ticker}", load)
+        return self._cache.json(f"dividends/{ticker}", load, refresh=refresh)
 
-    def dividends(self, ticker: str) -> pd.Series:
-        """Dividends per share; an empty series is valid for non-payers. Loader errors propagate."""
-        rows = self._document(ticker)["dividends"]
+    def dividends(self, ticker: str, refresh: bool = False) -> pd.Series:
+        """Dividends per share; an empty series is valid for non-payers. Loader errors propagate.
+
+        `refresh=True` reloads from the loader even when cached.
+        """
+        rows = self._document(ticker, refresh)["dividends"]
         if not rows:
             return pd.Series(dtype=float, index=pd.DatetimeIndex([]))
         return pd.Series([v for _, v in rows], index=pd.to_datetime([d for d, _ in rows]), dtype=float)

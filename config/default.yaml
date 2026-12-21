@@ -1,6 +1,6 @@
 # Default configuration of the monthly universe build (see specification.md, sections 4 and 7.2).
 start: 2016-01-01
-end: 2026-11-30
+end: 2026-12-15
 universe_size: 30
 sector_cap: 6
 keep_rank: 40          # incumbents stay while ranked <= keep_rank
