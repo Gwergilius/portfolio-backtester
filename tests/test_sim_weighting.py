@@ -122,3 +122,38 @@ def test_michaud_with_the_same_seed_is_deterministic_and_a_different_seed_differ
     first = michaud(returns, 1.0, 0.0, samples=20, seed=1)
     assert first.to_numpy() == pytest.approx(michaud(returns, 1.0, 0.0, samples=20, seed=1).to_numpy())
     assert not np.allclose(first.to_numpy(), michaud(returns, 1.0, 0.0, samples=20, seed=2).to_numpy())
+
+
+# ---------------------------------------------------------------- Task 3: HRP
+from backtester.sim.weighting import hrp  # noqa: E402
+
+
+def test_hrp_weights_sum_to_one_and_are_positive():
+    weights = hrp(random_returns([0.01, 0.012, 0.015, 0.02, 0.011, 0.013]), 1.0, 0.0)
+    assert weights.sum() == pytest.approx(1.0) and (weights > 0).all()
+
+
+def test_hrp_gives_a_lone_low_risk_stock_the_largest_weight():
+    rng = np.random.default_rng(5)
+    common = rng.normal(0, 0.02, 750)
+    returns = pd.DataFrame({
+        "V1": common + rng.normal(0, 0.002, 750),
+        "V2": common + rng.normal(0, 0.002, 750),
+        "LOW": rng.normal(0, 0.005, 750),
+    })
+    weights = hrp(returns, 1.0, 0.0)
+    assert weights.idxmax() == "LOW" and weights["LOW"] > 0.45
+
+
+def test_hrp_handles_a_single_stock_and_two_identical_stocks():
+    one = hrp(random_returns([0.01]), 1.0, 0.0)
+    assert one.iloc[0] == pytest.approx(1.0)
+    returns = random_returns([0.01])
+    returns["TWIN"] = returns["S0"]
+    twins = hrp(returns, 1.0, 0.0)
+    assert twins.to_numpy() == pytest.approx([0.5, 0.5], abs=1e-6)
+
+
+def test_hrp_respects_the_cap():
+    weights = hrp(random_returns([0.005, 0.03, 0.03, 0.03, 0.03, 0.03, 0.03, 0.03]), 0.2, 0.0)
+    assert weights.max() <= 0.2 + 1e-9 and weights.sum() == pytest.approx(1.0)

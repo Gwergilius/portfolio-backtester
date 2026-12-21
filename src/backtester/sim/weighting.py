@@ -10,7 +10,9 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import yaml
+from scipy.cluster.hierarchy import leaves_list, linkage
 from scipy.optimize import minimize
+from scipy.spatial.distance import squareform
 
 
 @dataclass(frozen=True)
@@ -145,6 +147,40 @@ def michaud(returns: pd.DataFrame, max_weight: float, rf: float, samples: int, s
     return cap_weights(pd.Series(total / samples, index=clean.columns), max_weight)
 
 
+def _cluster_variance(sigma: np.ndarray, members: list[int]) -> float:
+    """Variance of a cluster under inverse-variance weights."""
+    block = sigma[np.ix_(members, members)]
+    inverse = 1 / np.maximum(np.diag(block), 1e-12)
+    inverse /= inverse.sum()
+    return float(inverse @ block @ inverse)
+
+
+def hrp(returns: pd.DataFrame, max_weight: float, rf: float, shrinkage: float = 0.1) -> pd.Series:
+    """Hierarchical risk parity (single linkage on correlation distance, recursive bisection)."""
+    columns = returns.columns
+    if len(columns) == 1:
+        return cap_weights(pd.Series(1.0, index=columns), max_weight)
+    sigma = shrunk_covariance(returns, shrinkage)
+    volatility = np.sqrt(np.maximum(np.diag(sigma), 1e-24))
+    corr = np.clip(sigma / np.outer(volatility, volatility), -1.0, 1.0)
+    distance = np.sqrt((1 - corr) / 2)
+    np.fill_diagonal(distance, 0.0)
+    order = [int(i) for i in leaves_list(linkage(squareform((distance + distance.T) / 2, checks=False), "single"))]
+    weights = pd.Series(1.0, index=range(len(columns)))
+    clusters = [order]
+    while clusters:
+        members = clusters.pop()
+        if len(members) < 2:
+            continue
+        left, right = members[: len(members) // 2], members[len(members) // 2:]
+        var_left, var_right = _cluster_variance(sigma, left), _cluster_variance(sigma, right)
+        alpha = 1 - var_left / (var_left + var_right)
+        weights[left] *= alpha
+        weights[right] *= 1 - alpha
+        clusters += [left, right]
+    return cap_weights(pd.Series(weights.to_numpy(), index=columns), max_weight)
+
+
 METHODS: dict[str, Method] = {"equal": equal_weight, "inverse_volatility": inverse_volatility}
 
 
@@ -154,5 +190,6 @@ def make_methods(cfg: WeightingConfig) -> dict[str, Method]:
         **METHODS,
         "min_variance": partial(min_variance, shrinkage=cfg.shrinkage),
         "max_sharpe": partial(max_sharpe, shrinkage=cfg.shrinkage),
+        "hrp": partial(hrp, shrinkage=cfg.shrinkage),
         "michaud": partial(michaud, samples=cfg.michaud_samples, seed=cfg.seed, shrinkage=cfg.shrinkage),
     }
