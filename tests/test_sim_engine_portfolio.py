@@ -142,3 +142,49 @@ def test_a_sale_of_a_position_already_closed_is_ignored():
     engine = _Engine(data, fx(), universe(("2024-01", {"A": "S"})), config(), lambda d, t, m: {"A": 1.0})
     engine._execute(_Order("A", "sell", "drop"), 1)
     assert engine.orders == [] and engine.trades == [] and engine.state.positions == {}
+
+
+MONTHLY_DAYS = ["2024-01-02", "2024-01-03", "2024-07-01", "2024-07-02", "2025-01-02", "2025-01-03"]
+
+
+def dropout_run(months):
+    """B leaves the universe in July 2024; A, B and C all have bars."""
+    data = {t: bars([10] * 6, [10] * 6, MONTHLY_DAYS) for t in "ABC"}
+    lists = universe(("2024-01", {"A": "S", "B": "S"}), ("2024-07", {"A": "S", "C": "S"}))
+    return run_backtest(data, fx(), lists, config(recalibration_months=months))
+
+
+def test_recalibration_every_six_months_realigns_in_july():
+    res = dropout_run(6)
+    assert list(res.orders.query("reason == 'drop'")["date"]) == [pd.Timestamp("2024-07-02")]
+    assert dropout_run(12).orders.query("reason == 'drop'").iloc[0]["date"] == pd.Timestamp("2025-01-03")
+
+
+def test_recalibration_every_two_years_skips_the_next_january():
+    days = ["2024-01-02", "2024-01-03", "2025-01-02", "2025-01-03", "2026-01-02", "2026-01-05"]
+    data = {t: bars([10] * 6, [10] * 6, days) for t in "ABC"}
+    lists = universe(("2024-01", {"A": "S", "B": "S"}), ("2025-01", {"A": "S", "C": "S"}))
+    res = run_backtest(data, fx(), lists, config(recalibration_months=24, start=pd.Timestamp("2024-01-01").date()))
+    assert list(res.orders.query("reason == 'drop'")["date"]) == [pd.Timestamp("2026-01-05")]
+
+
+def test_default_recalibration_is_every_january():
+    data = {t: bars([10] * 4, [10] * 4, ["2024-01-02", "2024-01-03", "2025-01-02", "2025-01-03"]) for t in "ABC"}
+    lists = universe(("2024-01", {"A": "S", "B": "S"}), ("2025-01", {"A": "S", "C": "S"}))
+    res = run_backtest(data, fx(), lists, config())
+    assert list(res.orders.query("reason == 'drop'")["date"]) == [pd.Timestamp("2025-01-03")]
+
+
+def test_a_whole_share_run_buys_whole_shares_and_leaves_the_remainder_as_cash():
+    days = ["2024-01-02", "2024-01-03"]
+    res = run_backtest({"A": bars([10, 10], [10, 10], days)}, fx(), universe(("2024-01", {"A": "S"})),
+                       config(initial_huf=4200.0, fractional=False))
+    assert list(res.orders["shares"]) == [1.0]  # USD 10.5 buys one share at 10
+    assert res.cash_eur.iloc[-1] == pytest.approx(0.5)
+
+
+def test_a_whole_share_run_skips_an_unaffordable_stock():
+    days = ["2024-01-02", "2024-01-03"]
+    res = run_backtest({"A": bars([500, 500], [500, 500], days), "B": bars([1, 1], [1, 1], days)}, fx(),
+                       universe(("2024-01", {"A": "S", "B": "S"})), config(initial_huf=4000.0, fractional=False))
+    assert list(res.orders["ticker"]) == ["B"] and list(res.orders["shares"]) == [5.0]

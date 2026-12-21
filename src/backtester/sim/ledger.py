@@ -1,6 +1,7 @@
 """Multi-currency cash and positions with the IBKR TBSZ cost arithmetic."""
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 from backtester.sim.config import CostModel
@@ -39,7 +40,8 @@ class Ledger:
     def _commission(self, shares: float) -> float:
         return max(self.costs.commission_min_usd, self.costs.commission_per_share * shares)
 
-    def buy(self, ticker: str, budget_usd: float, open_price: float, usdhuf: float) -> Fill | None:
+    def buy(self, ticker: str, budget_usd: float, open_price: float, usdhuf: float,
+            fractional: bool = True) -> Fill | None:
         """Spend at most ``budget_usd`` (USD-equivalent) on ``ticker`` at the open price plus slippage.
 
         USD cash is used first; the rest is converted from HUF with the conversion fee. Returns
@@ -56,6 +58,19 @@ class Ledger:
         shares = (spend - self.costs.commission_min_usd) / price
         if shares * self.costs.commission_per_share > self.costs.commission_min_usd:
             shares = spend / (price + self.costs.commission_per_share)
+        if not fractional:  # whole shares: pay only for what is bought, the remainder stays cash
+            shares = float(math.floor(shares))
+            if shares <= 0:
+                return None
+            commission = self._commission(shares)
+            needed = shares * price + commission
+            from_usd = min(self.cash["USD"], needed)
+            converted = (needed - from_usd) / (1 - fee)
+            self.cash["USD"] -= from_usd
+            self.cash["HUF"] = max(0.0, self.cash["HUF"] - converted * usdhuf)
+            self.fx_cost_usd += converted * fee
+            self.shares[ticker] = self.shares.get(ticker, 0.0) + shares
+            return Fill(ticker, "buy", shares, price, commission, converted * fee, shares * open_price * self.costs.slippage)
         if shares <= 0:
             return None
         commission = self._commission(shares)

@@ -199,7 +199,7 @@ class _Engine:
             shares = held if order.shares is None else min(order.shares, held)
             fill = self.ledger.sell(ticker, shares, opening)
         else:
-            fill = self.ledger.buy(ticker, order.budget_usd, opening, self.usdhuf[i])
+            fill = self.ledger.buy(ticker, order.budget_usd, opening, self.usdhuf[i], self.config.fractional)
             if fill is None:
                 return
         self._book(fill, order, i)
@@ -280,7 +280,8 @@ class _Engine:
 
     # ------------------------------------------------------------------ decisions
     def _decide(self, i: int) -> None:
-        recalibrate = i == 0 or self.months[i].month == 1
+        month = self.months[i]
+        recalibrate = i == 0 or (month.year * 12 + month.month - 1) % self.config.recalibration_months == 0
         if recalibrate:
             self._set_targets(i)
         total, values = self._valuation(i)

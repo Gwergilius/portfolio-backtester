@@ -105,3 +105,11 @@ def test_sell_without_slippage_fills_at_the_given_price():
     led = ledger_holding("A", shares=10, usd=0)
     fill = led.sell("A", 10, open_price=100.0, slippage=0.0)
     assert fill.price == 100.0 and fill.slippage_usd == 0.0
+
+
+def test_a_whole_share_buy_rounds_down_and_returns_none_below_one_share():
+    led = Ledger(COSTS)
+    led.cash["USD"] = 1050.0
+    fill = led.buy("A", 1050.0, 100.0, 400.0, fractional=False)
+    assert fill.shares == 10.0 and led.cash["USD"] > 0
+    assert Ledger(COSTS).buy("A", 50.0, 100.0, 400.0, fractional=False) is None

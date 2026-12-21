@@ -18,6 +18,8 @@ simulation:
   monthly_huf: 0          # optional monthly deposit; 0 so that deposits do not distort returns
   stop: 0.10              # trailing stop; null disables it (variant P0)
   band: 0.25              # rebalancing band, relative to the target weight; null disables it
+  recalibration_months: 12  # weights are recomputed every this many months (6, 12 or 24)
+  fractional: true        # false buys whole shares only
   max_buys: 3             # buys per monthly decision
   max_weight: 0.15        # one stock
   max_sector_weight: 0.30 # one sector
