@@ -75,7 +75,7 @@ def test_write_experiment_outputs_writes_the_files(tmp_path):
     results = {v.name: result(0.001 + 0.0001 * i) for i, v in enumerate(VARIANTS)}
     summaries = {v.name: summary(0.1 + 0.01 * i) for i, v in enumerate(VARIANTS)}
     policies = {v.name: Policy() for v in VARIANTS}
-    write_experiment_outputs(tmp_path, "test", results, summaries, summary(0.5), result(0.002), VARIANTS, policies,
+    write_experiment_outputs(tmp_path, "test", results, summaries, {v.name: summary(0.5) for v in VARIANTS}, result(0.002), VARIANTS, policies,
                              ["a note"], ["a warning"])
     table = pd.read_csv(tmp_path / "variants_test.csv")
     assert len(table) == 4 and "vs_b3" in table.columns

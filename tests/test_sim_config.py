@@ -22,3 +22,13 @@ def test_overrides_replace_fields():
 def test_run_config_reads_recalibration_and_fractional_with_defaults():
     cfg = load_run_config(Path("config/default.yaml"), date(2020, 1, 2), date(2020, 12, 31))
     assert cfg.recalibration_months == 12 and cfg.fractional is True
+
+
+import pytest  # noqa: E402
+
+from backtester.sim.config import recalibration_calendar_months  # noqa: E402
+
+
+@pytest.mark.parametrize("period,months", [(6, (1, 7)), (12, (1,)), (24, (1,)), (3, (1, 4, 7, 10))])
+def test_recalibration_calendar_months_follow_the_period(period, months):
+    assert recalibration_calendar_months(period) == months

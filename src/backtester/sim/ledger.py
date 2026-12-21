@@ -41,7 +41,7 @@ class Ledger:
         return max(self.costs.commission_min_usd, self.costs.commission_per_share * shares)
 
     def buy(self, ticker: str, budget_usd: float, open_price: float, usdhuf: float,
-            fractional: bool = True) -> Fill | None:
+            fractional: bool = True, lot: float = 1.0) -> Fill | None:
         """Spend at most ``budget_usd`` (USD-equivalent) on ``ticker`` at the open price plus slippage.
 
         USD cash is used first; the rest is converted from HUF with the conversion fee. Returns
@@ -59,7 +59,7 @@ class Ledger:
         if shares * self.costs.commission_per_share > self.costs.commission_min_usd:
             shares = spend / (price + self.costs.commission_per_share)
         if not fractional:  # whole shares: pay only for what is bought, the remainder stays cash
-            shares = float(math.floor(shares))
+            shares = float(math.floor(shares / lot + 1e-9)) * lot  # whole real shares at the purchase date
             if shares <= 0:
                 return None
             commission = self._commission(shares)

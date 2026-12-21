@@ -46,8 +46,8 @@ def sensitivity_chart(table: pd.DataFrame, dimension: str, title: str) -> plt.Fi
     figure, axis = _axes(height=3.2)
     colours = [BASE_COLOUR if row == "base" else OTHER_COLOUR for row in rows["value"]]
     axis.bar(rows["value"].astype(str), rows["total_return"] * 100, color=colours)
-    b3 = float((table["total_return"] - table["vs_b3"]).iloc[0]) * 100
-    axis.axhline(b3, color=B3_COLOUR, linestyle="--", linewidth=1.0, label="B3")
+    b3 = (rows["total_return"] - rows["vs_b3"]) * 100  # each bar has the B3 of its own deposit and costs
+    axis.scatter(range(len(rows)), b3, marker="_", s=900, color=B3_COLOUR, linewidths=1.6, label="B3", zorder=3)
     axis.set_ylabel("total return, %", fontsize=8)
     axis.set_title(title, fontsize=10, loc="left")
     axis.legend(fontsize=7, frameon=False)
@@ -55,13 +55,13 @@ def sensitivity_chart(table: pd.DataFrame, dimension: str, title: str) -> plt.Fi
 
 
 def write_experiment_outputs(out: Path, period: str, results: dict[str, RunResult], summaries: dict[str, dict],
-                             b3: dict, b3_result: RunResult, variants: list[Variant], policies: dict,
+                             b3s: dict[str, dict], b3_result: RunResult, variants: list[Variant], policies: dict,
                              notes: list[str], warnings: list[str]) -> None:
     """Write the sensitivity table, the chosen methods, the summaries, the charts and the warnings."""
     out.mkdir(parents=True, exist_ok=True)
-    table = sensitivity_table(summaries, variants, b3)
+    table = sensitivity_table(summaries, variants, b3s)
     table.to_csv(out / f"variants_{period}.csv", index=False, lineterminator="\n")
-    compare({**summaries, "B3": b3}).to_csv(out / f"summary_{period}.csv", lineterminator="\n")
+    compare({**summaries, "B3": b3s["base"]}).to_csv(out / f"summary_{period}.csv", lineterminator="\n")
     choices = [{"variant": name, "date": day, "method": method}
                for name, policy in policies.items() for day, method in sorted(policy.choices.items())]
     pd.DataFrame(choices, columns=["variant", "date", "method"]).to_csv(out / f"methods_{period}.csv", index=False,

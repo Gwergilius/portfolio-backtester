@@ -38,6 +38,11 @@ class RunConfig:
     fractional: bool = True  # False buys whole shares only
 
 
+def recalibration_calendar_months(period: int) -> tuple[int, ...]:
+    """Calendar months of the universe lists a recalibration period needs (12 and 24: January only)."""
+    return tuple(month for month in range(1, 13) if (month - 1) % period == 0) if period < 12 else (1,)
+
+
 def load_run_config(path: Path, start: date, end: date, **overrides) -> RunConfig:
     """Read the ``simulation:`` section of a YAML file and apply field ``overrides``."""
     with open(path, encoding="utf-8") as handle:

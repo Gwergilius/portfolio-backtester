@@ -242,3 +242,30 @@ def test_a_ticker_without_prices_takes_its_equal_share_and_the_rest_is_optimised
     close = price_panel()
     weights = WeightingPolicy(close, TBILL, POLICY_CFG, mode="equal")(close.index[700].date(), ["A", "B", "GHOST"], 1.0)
     assert weights == pytest.approx({"A": 1 / 3, "B": 1 / 3, "GHOST": 1 / 3})
+
+
+# ---------------------------------------------------------------- review fixes
+def test_hrp_splits_a_zero_variance_cluster_equally():
+    rng = np.random.default_rng(8)
+    returns = pd.DataFrame({"FLAT1": np.zeros(600), "FLAT2": np.zeros(600), "LIVE": rng.normal(0, 0.01, 600)})
+    weights = hrp(returns, 1.0, 0.0)
+    assert np.isfinite(weights.to_numpy()).all() and weights.sum() == pytest.approx(1.0)
+
+
+def test_the_cap_applies_to_the_whole_portfolio_not_to_the_eligible_subset():
+    rng = np.random.default_rng(9)
+    days = 800
+    index = pd.bdate_range("2018-01-01", periods=days)
+    noise = rng.standard_normal(days)
+    close = pd.DataFrame(index=index, dtype=float)
+    close["LOW"] = 100 * np.cumprod(1 + 0.005 * noise)  # volatility 0.5%
+    close["HIGH"] = 100 * np.cumprod(1 + 0.02 * noise)  # volatility 2%: inverse volatility 4:1
+    for i in range(8):
+        short = pd.Series(np.nan, index=index)
+        short.iloc[-30:] = 100.0
+        close[f"NEW{i}"] = short
+    tickers = ["LOW", "HIGH"] + [f"NEW{i}" for i in range(8)]
+    policy = WeightingPolicy(close, TBILL, POLICY_CFG, mode="inverse_volatility")
+    weights = policy(close.index[-5].date(), tickers, 0.15)
+    assert weights["LOW"] == pytest.approx(0.15, abs=1e-3) and weights["HIGH"] == pytest.approx(0.05, abs=1e-3)
+    assert weights["NEW0"] == pytest.approx(0.1)

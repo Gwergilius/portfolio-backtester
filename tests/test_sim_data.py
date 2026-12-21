@@ -89,7 +89,7 @@ class _Dividends:
 
 def test_load_bars_combines_prices_splits_and_dividends():
     out = load_bars(_Prices(), _Dividends(), ["AAA"])
-    assert list(out) == ["AAA"] and list(out["AAA"].columns) == ["open", "close", "dividend"]
+    assert list(out) == ["AAA"] and list(out["AAA"].columns) == ["open", "close", "dividend", "lot"]
     assert out["AAA"]["dividend"].sum() == 0.5
 
 
@@ -130,3 +130,8 @@ def test_load_fx_prefers_a_current_ecb_file(tmp_path):
         raise AssertionError("must not be called")
 
     assert load_fx(DataCache(tmp_path), lambda url: CURRENT_ECB, yahoo, TODAY).eurhuf.iloc[-1] == 366.0
+
+
+def test_split_adjusted_marks_the_adjusted_units_per_real_share():
+    out = split_adjusted(_bars([100, 100, 25], [100, 100, 26], DATES), SPLIT, NO_DIVIDENDS)
+    assert list(out["lot"]) == [4.0, 4.0, 1.0]

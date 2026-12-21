@@ -72,17 +72,30 @@ def run_variants(bars: dict[str, pd.DataFrame], market: SimMarket, universe: dic
     return results, policies
 
 
+def benchmark_config(config: RunConfig, changes: dict) -> RunConfig:
+    """The configuration of B3 for a variant: its deposit and costs, but fractional shares (specification 6)."""
+    return replace(_configured(config, changes), fractional=True)
+
+
 def summarise_variants(results: dict[str, RunResult], bars: dict[str, pd.DataFrame], market: SimMarket,
-                       config: RunConfig) -> tuple[dict[str, dict], dict]:
-    """Metrics of every variant (geometric losses against SPY) and the metrics of SPY itself."""
-    everything = {**results, "B3": etf_result(bars, market.fx, config, "SPY")}
-    summaries = summarise_all(everything, market, config)
-    b3 = summaries.pop("B3")
-    return summaries, b3
+                       config: RunConfig, variants: list[Variant]) -> tuple[dict[str, dict], dict[str, dict]]:
+    """Metrics of every variant (geometric losses against its own SPY) and the metrics of that SPY run.
+
+    Each variant is compared with a B3 run that has the same deposit schedule and cost parameters.
+    """
+    summaries, b3s, cache = {}, {}, {}
+    for variant in variants:
+        bench = benchmark_config(config, variant.changes)
+        key = (bench.initial_huf, bench.monthly_huf, bench.costs)
+        if key not in cache:
+            cache[key] = etf_result(bars, market.fx, bench, "SPY")
+        both = summarise_all({variant.name: results[variant.name], "B3": cache[key]}, market, config)
+        summaries[variant.name], b3s[variant.name] = both[variant.name], both["B3"]
+    return summaries, b3s
 
 
-def sensitivity_table(summaries: dict[str, dict], variants: list[Variant], b3: dict) -> pd.DataFrame:
-    """One row per variant: the headline metrics and the total return minus that of B3."""
+def sensitivity_table(summaries: dict[str, dict], variants: list[Variant], b3s: dict[str, dict]) -> pd.DataFrame:
+    """One row per variant: the headline metrics and the total return minus that of its own B3."""
     rows = []
     for variant in variants:
         summary = summaries[variant.name]
@@ -90,6 +103,6 @@ def sensitivity_table(summaries: dict[str, dict], variants: list[Variant], b3: d
             "dimension": variant.dimension, "value": variant.value, "xirr": summary["xirr"],
             "total_return": summary["total_return"], "sharpe": summary["sharpe"],
             "max_drawdown": summary["max_drawdown"], "total_fees_eur": summary["total_fees_eur"],
-            "avg_cash_share": summary["avg_cash_share"], "vs_b3": summary["total_return"] - b3["total_return"],
+            "avg_cash_share": summary["avg_cash_share"], "vs_b3": summary["total_return"] - b3s[variant.name]["total_return"],
         })
     return pd.DataFrame(rows)

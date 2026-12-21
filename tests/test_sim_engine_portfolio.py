@@ -188,3 +188,32 @@ def test_a_whole_share_run_skips_an_unaffordable_stock():
     res = run_backtest({"A": bars([500, 500], [500, 500], days), "B": bars([1, 1], [1, 1], days)}, fx(),
                        universe(("2024-01", {"A": "S", "B": "S"})), config(initial_huf=4000.0, fractional=False))
     assert list(res.orders["ticker"]) == ["B"] and list(res.orders["shares"]) == [5.0]
+
+
+def _is_whole(values):
+    return all(float(v).is_integer() for v in values)
+
+
+def test_a_whole_share_run_also_sells_whole_shares():
+    res = two_stock_run(17, 8, initial_huf=400_000.0, fractional=False)  # A above its band: a rebalance sale of 13.2 shares
+    sells = res.orders.query("side == 'sell'")
+    assert not sells.empty and _is_whole(res.orders["shares"])
+    assert _is_whole(res.orders.assign(signed=lambda d: d["shares"].where(d["side"] == "buy", -d["shares"])).groupby("ticker")["signed"].sum())
+
+
+def test_a_whole_share_fee_sale_sells_whole_shares():
+    days = ["2024-01-02", "2024-01-03", "2024-02-01", "2024-02-02", "2024-03-01", "2024-03-04"]
+    data = {"A": bars([7] * 6, [7] * 6, days)}
+    res = run_backtest(data, fx(), universe(("2024-01", {"A": "S"})),
+                       config(costs=COMMISSION_ONLY, fractional=False))
+    assert not res.orders.query("reason == 'fee'").empty and _is_whole(res.orders["shares"])
+
+
+def test_whole_shares_are_counted_in_point_in_time_units_across_a_split():
+    days = ["2024-01-02", "2024-01-03", "2024-01-04"]
+    frame = bars([25, 25, 25], [25, 25, 25], days)  # a 4:1 split on 2024-01-04: the real price was 100 before it
+    frame["lot"] = [4.0, 4.0, 1.0]
+    # USD 260 buys two real shares at 100 = eight adjusted shares; flooring adjusted shares would buy 10
+    res = run_backtest({"A": frame}, fx(), universe(("2024-01", {"A": "S"})),
+                       config(initial_huf=104_000.0, fractional=False))
+    assert list(res.orders["shares"]) == [8.0]

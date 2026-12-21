@@ -93,6 +93,8 @@ class _Engine:
         self.bars = {t: frame.reindex(days) for t, frame in bars.items()}
         self.open = {t: frame["open"].to_numpy(float) for t, frame in self.bars.items()}
         self.close = {t: frame["close"].to_numpy(float) for t, frame in self.bars.items()}
+        self.lot = {t: (frame["lot"].ffill().fillna(1.0) if "lot" in frame else pd.Series(1.0, index=frame.index)).to_numpy(float)
+                    for t, frame in self.bars.items()}
         self.last_close = {t: frame["close"].ffill().to_numpy(float) for t, frame in self.bars.items()}
         self.dividend = {t: frame["dividend"].fillna(0.0).to_numpy(float) for t, frame in self.bars.items()}
         self.eurusd = fx.eurusd.reindex(days, method="ffill").to_numpy(float)
@@ -197,9 +199,15 @@ class _Engine:
             if held <= 0:
                 return  # already closed, e.g. a dropped stock that was also stopped
             shares = held if order.shares is None else min(order.shares, held)
+            if not self.config.fractional and order.shares is not None:  # a part of a position: whole real shares
+                lot = self.lot[ticker][i]
+                shares = float(np.floor(shares / lot + 1e-9)) * lot
+                if shares <= 0:
+                    return
             fill = self.ledger.sell(ticker, shares, opening)
         else:
-            fill = self.ledger.buy(ticker, order.budget_usd, opening, self.usdhuf[i], self.config.fractional)
+            fill = self.ledger.buy(ticker, order.budget_usd, opening, self.usdhuf[i], self.config.fractional,
+                                    self.lot[ticker][i])
             if fill is None:
                 return
         self._book(fill, order, i)
@@ -263,6 +271,9 @@ class _Engine:
             price = self.open[ticker][i] * (1 - costs.slippage)
             wanted = max((need_usd + costs.commission_min_usd) / price,
                          need_usd / max(price - costs.commission_per_share, 1e-12))
+            if not self.config.fractional:  # whole real shares, rounded up so that the fee is covered
+                lot = self.lot[ticker][i]
+                wanted = float(np.ceil(wanted / lot - 1e-9)) * lot
             fill = self.ledger.sell(ticker, min(wanted, self.ledger.shares[ticker]), self.open[ticker][i])
             self._book(fill, _Order(ticker, "sell", "fee"), i)
             need_usd -= fill.shares * fill.price - fill.commission_usd

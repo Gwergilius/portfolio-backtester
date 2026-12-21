@@ -5,7 +5,7 @@ from datetime import date
 import numpy as np
 import pandas as pd
 import pytest
-from sim_helpers import config, fx, universe
+from sim_helpers import DEFAULT_COSTS, config, fx, universe
 
 from backtester.sim.experiments import BASE, Variant, build_variants, run_variants, sensitivity_table, summarise_variants
 from backtester.sim.runner import SimMarket
@@ -79,7 +79,7 @@ def test_sensitivity_table_has_one_row_per_variant_and_the_difference_to_b3():
         "base": {"xirr": 0.1, "total_return": 0.30, "sharpe": 0.5, "max_drawdown": -0.2, "total_fees_eur": 5.0, "avg_cash_share": 0.1},
         "stop=5%": {"xirr": 0.05, "total_return": 0.10, "sharpe": 0.2, "max_drawdown": -0.1, "total_fees_eur": 9.0, "avg_cash_share": 0.3},
     }
-    table = sensitivity_table(summaries, variants, {"total_return": 0.50})
+    table = sensitivity_table(summaries, variants, {"base": {"total_return": 0.50}, "stop=5%": {"total_return": 0.50}})
     assert list(table["value"]) == ["base", "5%"]
     assert list(table["vs_b3"]) == pytest.approx([-0.20, -0.40])
     assert list(table.columns) == ["dimension", "value", "xirr", "total_return", "sharpe", "max_drawdown",
@@ -93,8 +93,8 @@ def test_summarise_variants_adds_b3_as_the_geometric_yardstick():
     market = tiny_market(None)
     lists = universe(("2024-01", {"A": "S", "B": "S"}))
     results, _ = run_variants(bars, market, lists, cfg, [BASE], WCFG)
-    summaries, b3 = summarise_variants(results, bars, market, cfg)
-    assert set(summaries) == {"base"} and "total_return" in b3 and "geo_raw" in summaries["base"]
+    summaries, b3s = summarise_variants(results, bars, market, cfg, [BASE])
+    assert set(summaries) == {"base"} and "total_return" in b3s["base"] and "geo_raw" in summaries["base"]
 
 
 def test_run_all_passes_the_weighting_to_the_p_runs():
@@ -111,3 +111,20 @@ def test_run_all_passes_the_weighting_to_the_p_runs():
 
     results = run_all(bars, tiny_market(None), universe(("2024-01", {"A": "S", "B": "S"})), cfg, weights=only_a)
     assert seen and set(results["P1"].orders["ticker"]) == {"A"}
+
+
+def test_each_variant_is_compared_with_the_benchmark_of_its_own_deposit_and_tax():
+    bars = tiny_bars()
+    spy = bars["A"].copy()
+    spy["dividend"] = 0.0
+    spy.iloc[-10, spy.columns.get_loc("dividend")] = 1.0
+    bars["SPY"] = spy
+    cfg = config(start=date(2024, 1, 2), end=date(2024, 3, 29), initial_huf=400_000.0, costs=replace(DEFAULT_COSTS, tbsz_monthly_fee_huf=0.0))
+    variants = [BASE, Variant("deposit", "50000", {"monthly_huf": 50_000.0}), Variant("dividend_tax", "15%", {"dividend_tax": 0.15}),
+                Variant("shares", "whole", {"fractional": False})]
+    results, _ = run_variants(bars, tiny_market(None), universe(("2024-01", {"A": "S", "B": "S"})), cfg, variants, WCFG)
+    summaries, b3s = summarise_variants(results, bars, tiny_market(None), cfg, variants)
+    assert set(b3s) == {v.name for v in variants}
+    assert b3s["deposit=50000"]["total_deposits_eur"] > b3s["base"]["total_deposits_eur"]
+    assert b3s["dividend_tax=15%"]["dividend_tax_eur"] < b3s["base"]["dividend_tax_eur"]
+    assert b3s["shares=whole"]["total_return"] == pytest.approx(b3s["base"]["total_return"])  # B3 stays fractional

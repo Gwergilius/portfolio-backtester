@@ -19,7 +19,7 @@ from backtester.government import load_yields
 from backtester.retry import with_retries
 from backtester.settings import Settings, load_settings
 from backtester.sim.benchmarks import etf_result
-from backtester.sim.config import load_run_config
+from backtester.sim.config import load_run_config, recalibration_calendar_months
 from backtester.sim.experiments import build_variants, run_variants, summarise_variants
 from backtester.sim.data import load_fx, load_tbill, split_adjusted
 from backtester.sim.reference import actual_return, load_reference_weights
@@ -136,7 +136,7 @@ def _backtest(args, providers: Providers | None, market: SimMarket | None) -> in
         market = market or real_market(settings)
     config = load_run_config(args.config, start, end, monthly_huf=args.monthly_huf)
 
-    tickers = _universe_tickers(lists, start, end) | {"SPY"}
+    tickers = _universe_tickers(lists, start, end, recalibration_calendar_months(config.recalibration_months)) | {"SPY"}
     notes = ["Every run starts with HUF 1,000,000; monthly deposit " f"HUF {args.monthly_huf:,.0f} (the -D runs: HUF 100,000)."]
     r1_weights: dict[str, float] = {}
     if args.period == "heldout":
@@ -180,12 +180,13 @@ def _experiments(args, providers: Providers | None, market: SimMarket | None) ->
         providers = providers or real_providers(settings)
         market = market or real_market(settings)
     config = load_run_config(args.config, start, end)
-    bars, warnings = _load_bars(providers, _universe_tickers(lists, start, end, months=(1, 7)) | {"SPY"}, end)
+    months = tuple(sorted({*recalibration_calendar_months(config.recalibration_months), 1, 7}))  # the 6-month variant
+    bars, warnings = _load_bars(providers, _universe_tickers(lists, start, end, months=months) | {"SPY"}, end)
     variants = build_variants(heldout=args.period == "heldout")
     results, policies = run_variants(bars, market, lists, config, variants, load_weighting_config(args.config))
-    summaries, b3 = summarise_variants(results, bars, market, config)
+    summaries, b3s = summarise_variants(results, bars, market, config, variants)
     notes = [f"Variants tried: {len(variants)}.", "Every run starts with HUF 1,000,000; the deposit variants add to it."]
-    write_experiment_outputs(args.out, args.period, results, summaries, b3, etf_result(bars, market.fx, config, "SPY"),
+    write_experiment_outputs(args.out, args.period, results, summaries, b3s, etf_result(bars, market.fx, config, "SPY"),
                              variants, policies, notes, warnings)
     for warning in warnings:
         print(f"warning: {warning}", file=sys.stderr)

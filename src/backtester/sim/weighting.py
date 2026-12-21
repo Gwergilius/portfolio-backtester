@@ -174,7 +174,8 @@ def hrp(returns: pd.DataFrame, max_weight: float, rf: float, shrinkage: float = 
             continue
         left, right = members[: len(members) // 2], members[len(members) // 2:]
         var_left, var_right = _cluster_variance(sigma, left), _cluster_variance(sigma, right)
-        alpha = 1 - var_left / (var_left + var_right)
+        total = var_left + var_right
+        alpha = 0.5 if total <= 0 else 1 - var_left / total  # a cluster without variance is split equally
         weights[left] *= alpha
         weights[right] *= 1 - alpha
         clusters += [left, right]
@@ -253,12 +254,12 @@ class WeightingPolicy:
         choice = "equal"
         if eligible:
             returns, rf = window[eligible], self._risk_free(as_of)
-            if self.mode == "auto":
-                choice, fitted = select_method(returns, max_weight, rf, self.methods, self.cfg)
-            else:
-                choice, fitted = self.mode, self.methods[self.mode](returns, max_weight, rf)
             budget = len(eligible) / count
-            scale = min(1.0, budget / fitted.sum()) if fitted.sum() > 0 else 0.0
-            weights.update({t: float(fitted[t] * scale) for t in eligible})
+            cap = min(1.0, max_weight / budget)  # the cap of one stock, as a share of the eligible budget
+            if self.mode == "auto":
+                choice, fitted = select_method(returns, cap, rf, self.methods, self.cfg)
+            else:
+                choice, fitted = self.mode, self.methods[self.mode](returns, cap, rf)
+            weights.update({t: float(fitted[t] * budget) for t in eligible})
         self.choices[as_of] = choice
         return weights
