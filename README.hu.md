@@ -111,32 +111,34 @@ Futtatva 2026-12-21-én. Minden futás 1 000 000 Ft-tal indul, **havi befizetés
 
 | | P1 (10% stop) | P0 (stop nélkül) | B1 DKJ | B2 USD kincstárjegy | B3 SPY |
 |---|---:|---:|---:|---:|---:|
-| Végérték, Ft | 1 525 686 | 1 998 166 | 1 325 668 | 1 314 496 | 2 277 993 |
-| XIRR | 4,59% | 9,40% | 2,17% | 2,02% | 11,81% |
-| Összhozam | 30,88% | 71,40% | 13,72% | 12,76% | 95,41% |
-| Legnagyobb visszaesés | -27,19% | -33,07% | -21,46% | -13,58% | -33,41% |
-| Átlagos készpénzarány | 16,01% | 0,87% | 0% | 0% | 0,11% |
-| Díjak, EUR (jutalék, váltás, TBSZ) | 557,60 | 429,78 | 0 | 0 | 396,85 |
+| Végérték, Ft | 1 452 026 | 2 000 327 | 1 325 668 | 1 314 496 | 2 286 807 |
+| XIRR | 3,73% | 9,42% | 2,17% | 2,02% | 11,88% |
+| Összhozam | 24,56% | 71,59% | 13,72% | 12,76% | 96,16% |
+| Legnagyobb visszaesés | -27,39% | -33,07% | -21,46% | -13,58% | -33,40% |
+| Átlagos készpénzarány | 16,78% | 0,87% | 0% | 0% | 0,11% |
+| Díjak, EUR (jutalék, váltás, TBSZ) | 587,31 | 425,81 | 0 | 0 | 381,75 |
 
-Havi 100 000 Ft-tal (összes befizetés 8,1 M Ft): P1-D 9 862 847, B1-D 10 001 240, B2-D 9 028 713, B3-D 13 486 306 (végérték, Ft); XIRR 4,61%, 5,01%, 2,07%, 13,63%.
+Havi 100 000 Ft-tal (összes befizetés 8,1 M Ft): P1-D 9 588 443, B1-D 10 001 240, B2-D 9 028 713, B3-D 13 495 386 (végérték, Ft); XIRR 3,80%, 5,01%, 2,07%, 13,65%.
 
 **Held-out év 2026-01-02 – 2026-12-15** (egy év, egy piaci rezsim: példa, nem bizonyíték):
 
 | | P1 | P0 | B1 | B2 | B3 | R1 visszajátszás |
 |---|---:|---:|---:|---:|---:|---:|
-| Végérték, Ft | 1 031 046 | 1 007 881 | 1 057 073 | 1 083 373 | 1 037 666 | 998 027 |
-| XIRR | 7,89% | 5,33% | 10,77% | 13,67% | 8,62% | 4,25% |
-| Összhozam | 7,46% | 5,05% | 10,18% | 12,92% | 8,15% | 4,02% |
-| Legnagyobb visszaesés | -5,72% | -7,21% | -5,10% | -3,29% | -9,97% | -18,86% |
+| Végérték, Ft | 1 039 823 | 1 007 962 | 1 057 073 | 1 083 373 | 1 038 919 | 999 133 |
+| XIRR | 8,86% | 5,34% | 10,77% | 13,67% | 8,76% | 4,37% |
+| Összhozam | 8,38% | 5,06% | 10,18% | 12,92% | 8,29% | 4,14% |
+| Legnagyobb visszaesés | -5,15% | -7,21% | -5,10% | -3,29% | -9,96% | -18,86% |
 
 A partner kimutatásának tényleges eredménye -1,05% (EUR, ugyanaz az év). Az R1 oszlop a kimutatás papírjait játssza vissza fix portfólióként a mi költségeinkkel és osztalékainkkal, ezért csak az összhozam összevethető, és a tényleges értéktől való eltérés várt.
 
 Mit mondanak az első számok, és mit nem:
 
-- A 10%-os trailing stop hozamot vitt a tesztévekben (P1 +30,9% a P0 +71,4%-ával szemben): 747 ügylet 91 helyett, és átlagosan a pénz 16%-a állt. A visszaesést csak -33%-ról -27%-ra csökkentette. Egyik sem verte a SPY-t.
-- A TBSZ havidíj (2000 Ft) nagy egy 1 M Ft-os számlához képest: hat év alatt kb. 397 EUR csak a B3-nál (a B1 és B2 nem visel díjat).
+- A 10%-os trailing stop hozamot vitt a tesztévekben (P1 +24,6% a P0 +71,6%-ával szemben): 751 ügylet 91 helyett, és átlagosan a pénz 17%-a állt. A visszaesést csak -33%-ról -27%-ra csökkentette. Egyik sem verte a SPY-t.
+- A TBSZ havidíj (2000 Ft) nagy egy 1 M Ft-os számlához képest: hat év alatt kb. 382 EUR csak a B3-nál (a B1 és B2 nem visel díjat).
 - Átnézésig ideiglenes: a 0,05%-os csúszás a terv feltevése; az R1 ticker-megfeleltetés (`config/partner_reference_tickers.csv`, ETF-helyettesítőkkel) vázlat, amelyet a felhasználónak kell ellenőriznie; az 1/N súlyok az M3 súlyozási módszerei helyett állnak; az M1 univerzum ismert lefedettségi hiányokkal bír (lásd fent az adatellenőrzéseket).
 - A specifikációtól eltérő adatforrások: az itt kiszolgált EKB-fájl 2010-ben véget ért, ezért az EUR/USD és EUR/HUF a Yahoo-tól jön; a FRED letöltését elutasította, ezért a 3 havi kincstárjegy-ráta a Yahoo `^IRX`-ből jön; a B1 az ÁKK referenciahozam helyett az MNB hozamfájlt használja. A gyorsítótárazott árak és osztalékok a held-out futáshoz 2026-12-15-ig frissültek (41 ticker); a splitek nem.
+- A stoppal eladott papírt a következő döntési napon vesszük vissza, a saját eladási bevételéből; ezek az újravételek nem számítanak bele a havi 3 vétel korlátjába (a specifikáció megfogalmazása szigorúbb: nyitott döntés).
+- A B2 a 3 hónapos kincstárjegy diszkontrátáját írja jóvá 360 napos alapon, ami kissé alulbecsüli a hozamot.
 - Figyelmeztetések: a futások nem adtak figyelmeztetést (a `warnings_*.txt` üres).
 
 M2 átvétel (specifikáció 11. fejezet): a kézzel számolt példa egyezik (`tests/test_sim_engine_core.py`), a stop és az újrasúlyozás tesztelt (`tests/test_sim_engine_stop.py`, `tests/test_sim_engine_portfolio.py`), a P1 és a benchmarkok egy táblázatban, azonos mutatókkal szerepelnek.

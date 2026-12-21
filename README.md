@@ -111,32 +111,34 @@ Run on 2026-12-21. Every run starts with HUF 1,000,000 and **no monthly deposit*
 
 | | P1 (10% stop) | P0 (no stop) | B1 DKJ | B2 USD bill | B3 SPY |
 |---|---:|---:|---:|---:|---:|
-| Final value, HUF | 1,525,686 | 1,998,166 | 1,325,668 | 1,314,496 | 2,277,993 |
-| XIRR | 4.59% | 9.40% | 2.17% | 2.02% | 11.81% |
-| Total return | 30.88% | 71.40% | 13.72% | 12.76% | 95.41% |
-| Maximum drawdown | -27.19% | -33.07% | -21.46% | -13.58% | -33.41% |
-| Average cash share | 16.01% | 0.87% | 0% | 0% | 0.11% |
-| Fees, EUR (commission, conversion, TBSZ) | 557.60 | 429.78 | 0 | 0 | 396.85 |
+| Final value, HUF | 1,452,026 | 2,000,327 | 1,325,668 | 1,314,496 | 2,286,807 |
+| XIRR | 3.73% | 9.42% | 2.17% | 2.02% | 11.88% |
+| Total return | 24.56% | 71.59% | 13.72% | 12.76% | 96.16% |
+| Maximum drawdown | -27.39% | -33.07% | -21.46% | -13.58% | -33.40% |
+| Average cash share | 16.78% | 0.87% | 0% | 0% | 0.11% |
+| Fees, EUR (commission, conversion, TBSZ) | 587.31 | 425.81 | 0 | 0 | 381.75 |
 
-With HUF 100,000 a month (total deposits HUF 8.1 M): P1-D 9,862,847, B1-D 10,001,240, B2-D 9,028,713, B3-D 13,486,306 (final HUF); XIRR 4.61%, 5.01%, 2.07%, 13.63%.
+With HUF 100,000 a month (total deposits HUF 8.1 M): P1-D 9,588,443, B1-D 10,001,240, B2-D 9,028,713, B3-D 13,495,386 (final HUF); XIRR 3.80%, 5.01%, 2.07%, 13.65%.
 
 **Held-out year 2026-01-02 to 2026-12-15** (one year in one market regime: an example, not proof):
 
 | | P1 | P0 | B1 | B2 | B3 | R1 replay |
 |---|---:|---:|---:|---:|---:|---:|
-| Final value, HUF | 1,031,046 | 1,007,881 | 1,057,073 | 1,083,373 | 1,037,666 | 998,027 |
-| XIRR | 7.89% | 5.33% | 10.77% | 13.67% | 8.62% | 4.25% |
-| Total return | 7.46% | 5.05% | 10.18% | 12.92% | 8.15% | 4.02% |
-| Maximum drawdown | -5.72% | -7.21% | -5.10% | -3.29% | -9.97% | -18.86% |
+| Final value, HUF | 1,039,823 | 1,007,962 | 1,057,073 | 1,083,373 | 1,038,919 | 999,133 |
+| XIRR | 8.86% | 5.34% | 10.77% | 13.67% | 8.76% | 4.37% |
+| Total return | 8.38% | 5.06% | 10.18% | 12.92% | 8.29% | 4.14% |
+| Maximum drawdown | -5.15% | -7.21% | -5.10% | -3.29% | -9.96% | -18.86% |
 
 The partner statement's actual result is -1.05% (EUR, same year). The R1 column replays the statement's holdings as a fixed portfolio with our costs and dividends, so only the total return is comparable and the gap to the actual figure is expected.
 
 What the first numbers say, and what they do not:
 
-- The 10% trailing stop cost return in the test years (P1 +30.9% against P0 +71.4%): 747 trades against 91, and 16% of the money idle on average. It cut the drawdown only from -33% to -27%. Neither beat SPY.
-- The TBSZ monthly fee (HUF 2,000) is large next to a HUF 1 M account: about EUR 397 in six years for B3 alone (B1 and B2 carry no fee).
+- The 10% trailing stop cost return in the test years (P1 +24.6% against P0 +71.6%): 751 trades against 91, and 17% of the money idle on average. It cut the drawdown only from -33% to -27%. Neither beat SPY.
+- The TBSZ monthly fee (HUF 2,000) is large next to a HUF 1 M account: about EUR 382 in six years for B3 alone (B1 and B2 carry no fee).
 - Provisional until reviewed: the slippage of 0.05% is an assumption of the plan; the R1 ticker mapping (`config/partner_reference_tickers.csv`, with ETF proxies) is a draft that the user must verify; 1/N weights stand in for the M3 weighting methods; the M1 universe has known coverage gaps (see the data checks above).
 - Data sources that differ from the specification: the ECB file served here ended in 2010, so EUR/USD and EUR/HUF come from Yahoo; FRED refused the download, so the 3-month bill rate comes from Yahoo `^IRX`; B1 uses the MNB yield file instead of the ÁKK reference yield. Cached prices and dividends were refreshed to 2026-12-15 for the held-out run (41 tickers); splits were not.
+- A stopped stock is bought back on the next decision day from its own sale proceeds; these rebuys are not counted in the limit of 3 buys a month (the specification's wording is stricter: open decision).
+- B2 accrues the 3-month bill's discount rate on a 360-day basis, which slightly understates its yield.
 - Warnings: the runs produced no warnings (`warnings_*.txt` are empty).
 
 M2 acceptance (specification chapter 11): the hand-computed example matches (`tests/test_sim_engine_core.py`), stop and rebalancing are tested (`tests/test_sim_engine_stop.py`, `tests/test_sim_engine_portfolio.py`), and P1 and the benchmarks are in one table with the same metrics.
