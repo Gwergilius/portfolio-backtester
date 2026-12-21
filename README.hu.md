@@ -2,6 +2,8 @@
 [spec]: specification.hu.md
 [plan-m1]: docs/superpowers/plans/2026-12-03-m1-data-and-universe.hu.md
 [plan-m2]: docs/superpowers/plans/2026-12-21-m2-simulator-and-benchmarks.hu.md
+[plan-m3]: docs/superpowers/plans/2026-12-21-m3-weighting-and-report.hu.md
+[report]: docs/report.hu.md
 [readme-en]: README.md
 [sp500-repo]: https://github.com/fja05680/sp500
 [project-doc]: docs/project-document.hu.md
@@ -14,7 +16,7 @@
 
 Havi befektetési stratégiákat hasonlít össze amerikai részvények időpont szerinti univerzumán, állampapírokhoz és egy indexkövető ETF-hez mérve, a magyar tartós befektetési számla (TBSZ) költségeivel és adóival.
 
-**Állapot:** a 9. alkalom házi feladatának backtestje elkészült ([házi feladat](homework/lecture-09/README.hu.md)), és a 10. alkalom osztalékszűrője is ([házi feladat](homework/lecture-10/README.hu.md)); az M1 univerzum, valamint az M2 szimulátor, benchmarkok és mutatók elkészültek (eredmények lent).
+**Állapot:** a 9. alkalom házi feladatának backtestje elkészült ([házi feladat](homework/lecture-09/README.hu.md)), és a 10. alkalom osztalékszűrője is ([házi feladat](homework/lecture-10/README.hu.md)); az M1 univerzum, az M2 szimulátor, benchmarkok és mutatók, valamint az M3 súlyozási módszerek, kísérletek és a [riport][report] elkészültek (eredmények lent).
 
 ## Dokumentumok
 
@@ -105,7 +107,7 @@ python -m backtester.cli backtest --universe output/full --period test --out out
 python -m backtester.cli backtest --universe output/full --period heldout --out output/m2
 ```
 
-Futtatva 2026-12-21-én. Minden futás 1 000 000 Ft-tal indul, **havi befizetés nélkül** (a specifikáció alapértéke, hogy a befizetések ne torzítsák a hozamokat); a `-D` oszlopok havi 100 000 Ft-ot adnak hozzá. A súlyok 1/N a 15%-os korláttal (a súlyozási módszerek az M3-ban jönnek). A teljes táblák, minden futás megbízásai és a figyelmeztetések az `output/m2` mappába kerülnek (git figyelmen kívül hagyja). A számítás EUR-ban történik, a táblázat HUF-ot mutat.
+Futtatva 2026-12-21-én. Minden futás 1 000 000 Ft-tal indul, **havi befizetés nélkül** (a specifikáció alapértéke, hogy a befizetések ne torzítsák a hozamokat); a `-D` oszlopok havi 100 000 Ft-ot adnak hozzá. A súlyok 1/N a 15%-os korláttal (az M3 súlyozási módszerei lent következnek). A teljes táblák, minden futás megbízásai és a figyelmeztetések az `output/m2` mappába kerülnek (git figyelmen kívül hagyja). A számítás EUR-ban történik, a táblázat HUF-ot mutat.
 
 **Tesztévek 2020-01-02 – 2025-12-31** (hozam = idősúlyozott, XIRR = pénzsúlyozott, évesítve):
 
@@ -135,13 +137,37 @@ Mit mondanak az első számok, és mit nem:
 
 - A 10%-os trailing stop hozamot vitt a tesztévekben (P1 +24,6% a P0 +71,6%-ával szemben): 751 ügylet 91 helyett, és átlagosan a pénz 17%-a állt. A visszaesést csak -33%-ról -27%-ra csökkentette. Egyik sem verte a SPY-t.
 - A TBSZ havidíj (2000 Ft) nagy egy 1 M Ft-os számlához képest: hat év alatt kb. 382 EUR csak a B3-nál (a B1 és B2 nem visel díjat).
-- Átnézésig ideiglenes: a 0,05%-os csúszás a terv feltevése; az R1 ticker-megfeleltetés (`config/partner_reference_tickers.csv`, ETF-helyettesítőkkel) vázlat, amelyet a felhasználónak kell ellenőriznie; az 1/N súlyok az M3 súlyozási módszerei helyett állnak; az M1 univerzum ismert lefedettségi hiányokkal bír (lásd fent az adatellenőrzéseket).
+- Átnézésig ideiglenes: a 0,05%-os csúszás a terv feltevése; az R1 ticker-megfeleltetés (`config/partner_reference_tickers.csv`, ETF-helyettesítőkkel) vázlat, amelyet a felhasználónak kell ellenőriznie; az M2 táblázat 1/N súlyokat használ (az M3 módszerek lent vannak); az M1 univerzum ismert lefedettségi hiányokkal bír (lásd fent az adatellenőrzéseket).
 - A specifikációtól eltérő adatforrások: az itt kiszolgált EKB-fájl 2010-ben véget ért, ezért az EUR/USD és EUR/HUF a Yahoo-tól jön; a FRED letöltését elutasította, ezért a 3 havi kincstárjegy-ráta a Yahoo `^IRX`-ből jön; a B1 az ÁKK referenciahozam helyett az MNB hozamfájlt használja. A gyorsítótárazott árak és osztalékok a held-out futáshoz 2026-12-15-ig frissültek (41 ticker); a splitek nem.
 - A stoppal eladott papírt a következő döntési napon vesszük vissza, a saját eladási bevételéből; ezek az újravételek nem számítanak bele a havi 3 vétel korlátjába (a felhasználó döntése, a specifikációba beírva).
 - A B2 a 3 hónapos kincstárjegy diszkontrátáját írja jóvá 360 napos alapon, ami kissé alulbecsüli a hozamot.
 - Figyelmeztetések: a futások nem adtak figyelmeztetést (a `warnings_*.txt` üres).
 
 M2 átvétel (specifikáció 11. fejezet): a kézzel számolt példa egyezik (`tests/test_sim_engine_core.py`), a stop és az újrasúlyozás tesztelt (`tests/test_sim_engine_stop.py`, `tests/test_sim_engine_portfolio.py`), a P1 és a benchmarkok egy táblázatban, azonos mutatókkal szerepelnek.
+
+## M3 eredmények: súlyozási módszerek, kísérletek, riport
+
+Terv: [M3][plan-m3]. Teljes szöveg táblákkal és ábrákkal: a [riport][report].
+
+```powershell
+python -m backtester.cli experiments --universe output/full --period test --out output/m3
+python -m backtester.cli experiments --universe output/full --period heldout --out output/m3   # egyszer, a tesztévek után
+python -m backtester.cli report --folder output/m3
+```
+
+Hat súlyozási módszer (1/N, inverz volatilitás, HRP, minimum variancia, max Sharpe, Michaud) az utolsó 3 év hozamaiból, és egy kiválasztási szabály: egy módszert csak akkor használunk, ha az ablak utolsó évén megveri az 1/N-t. 22 változat a tesztéveken (egyszerre egy dimenzió) és 7 a held-out éven.
+
+| Összhozam | Tesztévek 2020–2025 | Held-out év 2026 |
+|---|---:|---:|
+| Alap (kiválasztási szabály, 10% stop) | 23,90% | 8,38% |
+| 1/N | 24,56% | 8,38% |
+| Minimum variancia | 26,43% | 21,11% |
+| HRP | 14,75% | 13,10% |
+| B3 SPY | 96,16% | 8,29% |
+
+- Egyik súlyozási módszer sem verte egyértelműen az 1/N-t; a módszerek sorrendje megfordult a tesztévek és a held-out év között.
+- A trailing stop számít a legtöbbet: 5% +0,2%, 10% +23,9%, 20% +56,1%, nincs +60,0% (tesztévek). Csak egész részvény: -3,3% (69% tétlen készpénz ekkora számlánál).
+- Egyik változat sem veri a B3-at a tesztéveken, ezért a specifikáció éles indítási feltételei szerint a pénz az ETF-be megy, a rendszer pedig paper módban fut.
 
 ## Felelősségkizárás
 

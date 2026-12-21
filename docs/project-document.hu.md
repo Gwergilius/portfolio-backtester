@@ -117,7 +117,7 @@ A prototípus eredménye (10 kézzel választott részvény, 2016–2026, havi 1
 |---|---|---|
 | M1 | Adatok és időpont szerinti univerzum | **kész** (beolvasztva, PR #1); eredmények a README-ben |
 | M2 | Szimulátor, S1, benchmarkok, mutatók | **kész** (PR #3): P1, P0, P1-D, B1–B3 és R1 az M1 univerzumon; eredmények a README-ben |
-| M3 | S2–S4, kísérletek, jelentés | nem indult |
+| M3 | Súlyozási módszerek, kísérletek, riport | **kész** a `feature/m3-weighting-and-report` ágon (még nincs beolvasztva): hat módszer és a kiválasztási szabály, 22+7 változat, [riport](report.hu.md) |
 | M4 | S5, S6, S7 | nem indult |
 | M5 | Éles mód (jelzés, Alpaca paper) | nem indult |
 

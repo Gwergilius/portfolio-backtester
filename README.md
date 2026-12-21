@@ -2,6 +2,8 @@
 [spec]: specification.md
 [plan-m1]: docs/superpowers/plans/2026-12-03-m1-data-and-universe.md
 [plan-m2]: docs/superpowers/plans/2026-12-21-m2-simulator-and-benchmarks.md
+[plan-m3]: docs/superpowers/plans/2026-12-21-m3-weighting-and-report.md
+[report]: docs/report.md
 [readme-hu]: README.hu.md
 [sp500-repo]: https://github.com/fja05680/sp500
 [project-doc]: docs/project-document.md
@@ -14,7 +16,7 @@
 
 Compares monthly-investment strategies on a point-in-time universe of US stocks, against government bills and an index ETF, with the costs and taxes of a Hungarian long-term investment account (TBSZ).
 
-**Status:** the lecture 9 homework backtest is done ([homework](homework/lecture-09/README.md)), and so is the lecture 10 dividend screen ([homework](homework/lecture-10/README.md)); the M1 universe and the M2 simulator, benchmarks and metrics are done (results below).
+**Status:** the lecture 9 homework backtest is done ([homework](homework/lecture-09/README.md)), and so is the lecture 10 dividend screen ([homework](homework/lecture-10/README.md)); the M1 universe, the M2 simulator, benchmarks and metrics, and the M3 weighting methods, experiments and [report][report] are done (results below).
 
 ## Documents
 
@@ -105,7 +107,7 @@ python -m backtester.cli backtest --universe output/full --period test --out out
 python -m backtester.cli backtest --universe output/full --period heldout --out output/m2
 ```
 
-Run on 2026-12-21. Every run starts with HUF 1,000,000 and **no monthly deposit** (the specification's default, so deposits do not distort the returns); the `-D` columns add HUF 100,000 a month. Weights are 1/N with the 15% cap (the weighting methods are M3). Full tables, the orders of every run and the warnings are written to `output/m2` (git-ignored). Money is computed in EUR; the table shows HUF.
+Run on 2026-12-21. Every run starts with HUF 1,000,000 and **no monthly deposit** (the specification's default, so deposits do not distort the returns); the `-D` columns add HUF 100,000 a month. Weights are 1/N with the 15% cap (the M3 weighting methods follow below). Full tables, the orders of every run and the warnings are written to `output/m2` (git-ignored). Money is computed in EUR; the table shows HUF.
 
 **Test years 2020-01-02 to 2025-12-31** (return = time-weighted, XIRR = money-weighted, per year):
 
@@ -135,13 +137,37 @@ What the first numbers say, and what they do not:
 
 - The 10% trailing stop cost return in the test years (P1 +24.6% against P0 +71.6%): 751 trades against 91, and 17% of the money idle on average. It cut the drawdown only from -33% to -27%. Neither beat SPY.
 - The TBSZ monthly fee (HUF 2,000) is large next to a HUF 1 M account: about EUR 382 in six years for B3 alone (B1 and B2 carry no fee).
-- Provisional until reviewed: the slippage of 0.05% is an assumption of the plan; the R1 ticker mapping (`config/partner_reference_tickers.csv`, with ETF proxies) is a draft that the user must verify; 1/N weights stand in for the M3 weighting methods; the M1 universe has known coverage gaps (see the data checks above).
+- Provisional until reviewed: the slippage of 0.05% is an assumption of the plan; the R1 ticker mapping (`config/partner_reference_tickers.csv`, with ETF proxies) is a draft that the user must verify; the M2 table uses 1/N weights (the M3 methods are below); the M1 universe has known coverage gaps (see the data checks above).
 - Data sources that differ from the specification: the ECB file served here ended in 2010, so EUR/USD and EUR/HUF come from Yahoo; FRED refused the download, so the 3-month bill rate comes from Yahoo `^IRX`; B1 uses the MNB yield file instead of the ÁKK reference yield. Cached prices and dividends were refreshed to 2026-12-15 for the held-out run (41 tickers); splits were not.
 - A stopped stock is bought back on the next decision day from its own sale proceeds; these rebuys are not counted in the limit of 3 buys a month (decided by the user and written into the specification).
 - B2 accrues the 3-month bill's discount rate on a 360-day basis, which slightly understates its yield.
 - Warnings: the runs produced no warnings (`warnings_*.txt` are empty).
 
 M2 acceptance (specification chapter 11): the hand-computed example matches (`tests/test_sim_engine_core.py`), stop and rebalancing are tested (`tests/test_sim_engine_stop.py`, `tests/test_sim_engine_portfolio.py`), and P1 and the benchmarks are in one table with the same metrics.
+
+## M3 results: weighting methods, experiments, report
+
+Plan: [M3][plan-m3]. Full text with tables and charts: the [report][report].
+
+```powershell
+python -m backtester.cli experiments --universe output/full --period test --out output/m3
+python -m backtester.cli experiments --universe output/full --period heldout --out output/m3   # once, after the test years
+python -m backtester.cli report --folder output/m3
+```
+
+Six weighting methods (1/N, inverse volatility, HRP, minimum variance, max Sharpe, Michaud) from the last 3 years of returns, and a selection rule: a method is used only if it beats 1/N on the last year of the window. 22 variants on the test years (one dimension at a time) and 7 on the held-out year.
+
+| Total return | Test years 2020-2025 | Held-out year 2026 |
+|---|---:|---:|
+| Base (selection rule, 10% stop) | 23.90% | 8.38% |
+| 1/N | 24.56% | 8.38% |
+| Minimum variance | 26.43% | 21.11% |
+| HRP | 14.75% | 13.10% |
+| B3 SPY | 96.16% | 8.29% |
+
+- No weighting method clearly beat 1/N; the ranking of the methods reversed between the test years and the held-out year.
+- The trailing stop matters most: 5% +0.2%, 10% +23.9%, 20% +56.1%, none +60.0% (test years). Whole shares only: -3.3% (69% idle cash at this account size).
+- No variant beats B3 on the test years, so by the specification's go-live conditions the money goes into the ETF and the system stays in paper mode.
 
 ## Disclaimer
 
