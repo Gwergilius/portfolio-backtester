@@ -9,7 +9,7 @@ import pandas as pd
 from backtester.sim.config import RunConfig
 from backtester.sim.data import FxRates
 from backtester.sim.ledger import Fill, Ledger
-from backtester.sim.targets import WeightFn, equal_weights
+from backtester.sim.targets import WeightFn, buy_limit, equal_weights
 
 ORDER_COLUMNS = ["date", "ticker", "side", "reason", "shares", "price"]
 TRADE_COLUMNS = ["ticker", "entry", "exit", "cost", "proceeds", "open"]
@@ -413,9 +413,8 @@ class _Engine:
                sectors: dict[str, float]) -> float:
         """Reduce a buy so that neither the stock nor its sector exceeds its weight limit."""
         key = self.state.sector_of.get(ticker, ticker)
-        room_stock = self.config.max_weight * total - values.get(ticker, 0.0)
-        room_sector = self.config.max_sector_weight * total - sectors.get(key, 0.0)
-        amount = max(0.0, min(wanted, room_stock, room_sector))
+        amount = buy_limit(wanted, values.get(ticker, 0.0), sectors.get(key, 0.0), total,
+                           self.config.max_weight, self.config.max_sector_weight)
         values[ticker] = values.get(ticker, 0.0) + amount
         sectors[key] = sectors.get(key, 0.0) + amount
         return amount

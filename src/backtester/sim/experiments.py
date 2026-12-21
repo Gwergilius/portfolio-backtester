@@ -92,12 +92,9 @@ def run_variants(bars: dict[str, pd.DataFrame], market: SimMarket, universe: dic
     """Run every variant on the engine, each with its own weighting policy over the split-adjusted closes."""
     close = pd.DataFrame({ticker: frame["close"] for ticker, frame in bars.items()})
     results, policies = {}, {}
-    sectors: dict[str, str] = {}
-    for period in sorted(universe):
-        sectors.update(universe[period].to_dict())
     for variant in variants:
         cap = _configured(config, variant.changes).max_sector_weight
-        policy = WeightingPolicy(close, market.tbill, weighting_cfg, variant.mode, sectors, cap)
+        policy = WeightingPolicy(close, market.tbill, weighting_cfg, variant.mode, universe, cap)
         results[variant.name] = run_backtest(bars, market.fx, universe, _configured(config, variant.changes), policy)
         policies[variant.name] = policy
     return results, policies

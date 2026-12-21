@@ -283,16 +283,50 @@ def test_the_rule_scores_the_actual_allocation_including_the_fixed_holdings():
 from backtester.sim.weighting import cap_sectors  # noqa: E402
 
 
-def test_cap_sectors_scales_an_overweight_sector_and_leaves_the_rest_cash():
-    weights = pd.Series({"A": 0.3, "B": 0.3, "C": 0.2, "D": 0.2})
-    sectors = pd.Series({"A": "X", "B": "X", "C": "Y", "D": "Y"})
-    result = cap_sectors(weights, sectors, 0.4)
-    assert result.to_dict() == pytest.approx({"A": 0.2, "B": 0.2, "C": 0.2, "D": 0.2})
+def test_cap_sectors_fills_in_ticker_order_like_the_engine():
+    weights = pd.Series({"B": 0.25, "A": 0.25, "C": 0.2})
+    result = cap_sectors(weights, {"A": "X", "B": "X", "C": "Y"}, 0.5, 0.4)
+    assert result.to_dict() == pytest.approx({"A": 0.25, "B": 0.15, "C": 0.2})
 
 
 def test_cap_sectors_treats_a_stock_without_a_sector_as_its_own_sector():
-    result = cap_sectors(pd.Series({"A": 0.5, "B": 0.5}), pd.Series({"A": "X"}), 0.3)
+    result = cap_sectors(pd.Series({"A": 0.5, "B": 0.5}), {"A": "X"}, 0.5, 0.3)
     assert result.to_dict() == pytest.approx({"A": 0.3, "B": 0.3})
+
+
+def test_cap_sectors_matches_the_engines_buy_limit_on_random_targets():
+    from types import SimpleNamespace
+    from backtester.sim.engine import _Engine
+    rng = np.random.default_rng(5)
+    for _ in range(50):
+        tickers = [f"T{i}" for i in range(8)]
+        weights = pd.Series(rng.uniform(0, 0.4, 8), index=tickers)
+        sectors = {t: f"S{rng.integers(0, 3)}" for t in tickers}
+        stub = SimpleNamespace(state=SimpleNamespace(sector_of=sectors),
+                               config=SimpleNamespace(max_weight=0.2, max_sector_weight=0.45))
+        values: dict[str, float] = {}
+        used: dict[str, float] = {}
+        expected = {t: _Engine._limit(stub, t, float(weights[t]), 1.0, values, used) for t in sorted(tickers)}
+        assert cap_sectors(weights, sectors, 0.2, 0.45).to_dict() == pytest.approx(expected)
+
+
+def test_the_policy_scores_with_the_sectors_of_the_list_in_force_on_the_decision_day():
+    close = price_panel(tickers=("A", "B", "C", "D", "E", "F"))
+    day = close.index[700].date()
+    tickers = list("ABCDEF")
+    early = pd.Series({t: "X" for t in tickers})   # all in one sector until the list of the decision month
+    future = pd.Series({t: t for t in tickers})    # a later list would put every stock in its own sector
+    seen = []
+    import backtester.sim.weighting as module
+    original = module.cap_sectors
+    module.cap_sectors = lambda w, s, *a: (seen.append(dict(s)), original(w, s, *a))[1]
+    try:
+        policy = WeightingPolicy(close, TBILL, POLICY_CFG, universe={pd.Period(day, "M"): early,
+                                 pd.Period(day, "M") + 12: future}, max_sector_weight=0.3)
+        policy(day, tickers, 0.2)
+    finally:
+        module.cap_sectors = original
+    assert seen and all(set(s.values()) == {"X"} for s in seen)
 
 
 def test_the_rule_scores_candidates_and_the_yardstick_on_feasible_allocations():

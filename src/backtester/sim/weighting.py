@@ -14,6 +14,8 @@ from scipy.cluster.hierarchy import leaves_list, linkage
 from scipy.optimize import minimize
 from scipy.spatial.distance import squareform
 
+from backtester.sim.targets import buy_limit
+
 
 @dataclass(frozen=True)
 class WeightingConfig:
@@ -196,25 +198,19 @@ def make_methods(cfg: WeightingConfig) -> dict[str, Method]:
     }
 
 
-def cap_sectors(weights: pd.Series, sectors: pd.Series | dict, max_sector_weight: float,
-                fixed: pd.Series | None = None) -> pd.Series:
-    """Scale down the stocks of every sector above ``max_sector_weight``; the excess stays cash.
+def cap_sectors(weights: pd.Series, sectors: pd.Series | dict, max_weight: float, max_sector_weight: float) -> pd.Series:
+    """The allocation the engine's buy limit yields from cash: stocks in ticker order, each cut to the room left.
 
-    This is what the engine's buy limit does. A stock without a sector counts as a sector of its own.
-    ``fixed`` holds weights that do not scale (other holdings) but count toward the sector totals.
+    It uses the same ``buy_limit`` as the engine. A stock without a sector counts as a sector of its own.
     """
-    sectors = pd.Series(sectors)
-    key = pd.Series({t: sectors.get(t, t) for t in weights.index})
+    sectors = dict(sectors)
+    used: dict = {}
     result = weights.astype(float).copy()
-    fixed_by_sector: dict = {}
-    if fixed is not None:
-        for t, w in fixed.items():
-            fixed_by_sector[sectors.get(t, t)] = fixed_by_sector.get(sectors.get(t, t), 0.0) + float(w)
-    for sector, members in key.groupby(key).groups.items():
-        total = float(weights[members].sum())
-        room = max(0.0, max_sector_weight - fixed_by_sector.get(sector, 0.0))
-        if total > room and total > 0:
-            result[members] = weights[members] * room / total
+    for ticker in sorted(weights.index):
+        key = sectors.get(ticker, ticker)
+        amount = buy_limit(float(weights[ticker]), 0.0, used.get(key, 0.0), 1.0, max_weight, max_sector_weight)
+        used[key] = used.get(key, 0.0) + amount
+        result[ticker] = amount
     return result
 
 
@@ -270,14 +266,15 @@ class WeightingPolicy:
     """The engine's weight function: a fixed method or the selection rule, from data before the decision day."""
 
     def __init__(self, close: pd.DataFrame, tbill: pd.Series, cfg: WeightingConfig, mode: str = "auto",
-                 sectors: dict[str, str] | None = None, max_sector_weight: float | None = None) -> None:
+                 universe: dict[pd.Period, pd.Series] | None = None, max_sector_weight: float | None = None) -> None:
         """``close`` holds split-adjusted closes per ticker; ``tbill`` the annual 3-month bill yield as a fraction.
 
-        With ``sectors`` and ``max_sector_weight`` the selection rule scores the allocations the engine can hold
-        under the sector cap. The weights the policy returns are not reduced: the engine's buy limit does that.
+        With ``universe`` (sectors per list month) and ``max_sector_weight`` the selection rule scores the
+        allocations the engine can hold under the sector cap, using the list in force on the decision day.
+        The weights the policy returns are not reduced: the engine's buy limit does that.
         """
         self.close, self.tbill, self.cfg, self.mode = close, tbill, cfg, mode
-        self.sectors, self.max_sector_weight = sectors, max_sector_weight
+        self.universe, self.max_sector_weight = universe, max_sector_weight
         self.methods = make_methods(cfg)
         self.choices: dict[date, str] = {}
 
@@ -306,11 +303,14 @@ class WeightingPolicy:
                 fixed = [t for t in present if t not in eligible]
                 others = (window[fixed], pd.Series(min(1 / count, max_weight), index=fixed)) if fixed else None
                 feasible = None
-                if self.sectors is not None and self.max_sector_weight is not None:
-                    fixed_weights = others[1] if others else None
+                if self.universe and self.max_sector_weight is not None:
+                    known = [p for p in self.universe if p <= pd.Period(as_of, freq="M")]
+                    sectors = self.universe[max(known)].to_dict() if known else {}
+                    fixed_weights = others[1] if others else pd.Series(dtype=float)
 
                     def feasible(allocation: pd.Series) -> pd.Series:
-                        return cap_sectors(allocation, self.sectors, self.max_sector_weight, fixed_weights)
+                        both = pd.concat([allocation, fixed_weights])
+                        return cap_sectors(both, sectors, max_weight, self.max_sector_weight)[allocation.index]
                 choice, fitted = select_method(returns, cap, rf, self.methods, self.cfg, others, budget, feasible)
             else:
                 choice, fitted = self.mode, self.methods[self.mode](returns, cap, rf)
