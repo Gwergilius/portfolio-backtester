@@ -157,3 +157,88 @@ def test_hrp_handles_a_single_stock_and_two_identical_stocks():
 def test_hrp_respects_the_cap():
     weights = hrp(random_returns([0.005, 0.03, 0.03, 0.03, 0.03, 0.03, 0.03, 0.03]), 0.2, 0.0)
     assert weights.max() <= 0.2 + 1e-9 and weights.sum() == pytest.approx(1.0)
+
+
+# ---------------------------------------------------------------- Task 4: selection rule and policy
+from dataclasses import replace  # noqa: E402
+
+from backtester.sim.weighting import WeightingPolicy, select_method  # noqa: E402
+
+
+def tilt(returns, max_weight, rf):
+    """A stub method that favours stock A."""
+    return pd.Series({"A": 0.9, "B": 0.1})
+
+
+STUBS = {"equal": equal_weight, "tilt": tilt}
+
+
+def two_stocks(last_year_mean_of_a: float, days=750) -> pd.DataFrame:
+    rng = np.random.default_rng(11)
+    index = pd.bdate_range("2018-01-01", periods=days)
+    a = rng.normal(0.0, 0.01, days)
+    a[-250:] += last_year_mean_of_a
+    return pd.DataFrame({"A": a, "B": rng.normal(0.0, 0.01, days)}, index=index)
+
+
+def test_the_rule_keeps_equal_weights_when_no_method_beats_them_on_the_inner_test():
+    name, weights = select_method(two_stocks(-0.003), 1.0, 0.0, STUBS, CFG)
+    assert name == "equal" and weights.to_numpy() == pytest.approx([0.5, 0.5])
+
+
+def test_the_rule_picks_a_method_that_beats_equal_weights_on_the_inner_test():
+    name, weights = select_method(two_stocks(0.003), 1.0, 0.0, STUBS, CFG)
+    assert name == "tilt" and weights["A"] == pytest.approx(0.9)
+
+
+def price_panel(days=800, tickers=("A", "B", "C"), seed=4) -> pd.DataFrame:
+    rng = np.random.default_rng(seed)
+    index = pd.bdate_range("2018-01-01", periods=days)
+    steps = 1 + rng.normal(0.0004, 0.012, (days, len(tickers)))
+    return pd.DataFrame(100 * np.cumprod(steps, axis=0), index=index, columns=list(tickers))
+
+
+POLICY_CFG = replace(CFG, min_history_days=300, michaud_samples=5)
+TBILL = pd.Series(dtype=float)
+
+
+def test_prices_on_or_after_the_decision_day_do_not_change_the_weights():
+    close = price_panel()
+    as_of = close.index[700].date()
+    changed = close.copy()
+    changed.iloc[700:] *= 3.0
+    first, second = WeightingPolicy(close, TBILL, POLICY_CFG), WeightingPolicy(changed, TBILL, POLICY_CFG)
+    assert first(as_of, ["A", "B", "C"], 0.5) == second(as_of, ["A", "B", "C"], 0.5)
+    assert first.choices == second.choices
+
+
+def test_a_short_history_stock_takes_its_equal_share():
+    close = price_panel()
+    close.loc[close.index[:650], "C"] = np.nan  # about 50 returns before the decision day
+    weights = WeightingPolicy(close, TBILL, POLICY_CFG, mode="inverse_volatility")(close.index[700].date(), ["A", "B", "C"], 1.0)
+    assert weights["C"] == pytest.approx(1 / 3)
+    assert weights["A"] + weights["B"] == pytest.approx(2 / 3)
+
+
+def test_a_fixed_mode_uses_that_method_without_the_rule():
+    close = price_panel()
+    policy = WeightingPolicy(close, TBILL, POLICY_CFG, mode="inverse_volatility")
+    weights = policy(close.index[700].date(), ["A", "B", "C"], 1.0)
+    assert policy.choices == {close.index[700].date(): "inverse_volatility"}
+    assert sum(weights.values()) == pytest.approx(1.0)
+    assert len({round(w, 6) for w in weights.values()}) == 3  # not 1/N
+
+
+def test_the_policy_returns_only_the_requested_tickers_and_records_the_choice_per_date():
+    close = price_panel(tickers=("A", "B", "C", "D"))
+    policy = WeightingPolicy(close, TBILL, POLICY_CFG)
+    first, second = close.index[600].date(), close.index[700].date()
+    assert set(policy(first, ["A", "B"], 1.0)) == {"A", "B"}
+    policy(second, ["B", "C", "D"], 1.0)
+    assert set(policy.choices) == {first, second}
+
+
+def test_a_ticker_without_prices_takes_its_equal_share_and_the_rest_is_optimised():
+    close = price_panel()
+    weights = WeightingPolicy(close, TBILL, POLICY_CFG, mode="equal")(close.index[700].date(), ["A", "B", "GHOST"], 1.0)
+    assert weights == pytest.approx({"A": 1 / 3, "B": 1 / 3, "GHOST": 1 / 3})

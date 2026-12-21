@@ -193,3 +193,72 @@ def make_methods(cfg: WeightingConfig) -> dict[str, Method]:
         "hrp": partial(hrp, shrinkage=cfg.shrinkage),
         "michaud": partial(michaud, samples=cfg.michaud_samples, seed=cfg.seed, shrinkage=cfg.shrinkage),
     }
+
+
+def inner_sharpe(returns: pd.DataFrame, weights: pd.Series, rf: float) -> float:
+    """Annualised Sharpe ratio of the constant-weight daily portfolio; the part not invested earns nothing."""
+    portfolio = (returns.fillna(0.0) * weights.reindex(returns.columns).fillna(0.0)).sum(axis=1)
+    excess = portfolio - rf / TRADING_DAYS
+    spread = float(excess.std())
+    return 0.0 if spread <= 0 or not np.isfinite(spread) else float(excess.mean() / spread * np.sqrt(TRADING_DAYS))
+
+
+def select_method(returns: pd.DataFrame, max_weight: float, rf: float, methods: dict[str, Method],
+                  cfg: WeightingConfig) -> tuple[str, pd.Series]:
+    """Choose the method by the inner test: fitted before the last ``inner_test_days``, scored on them.
+
+    A method is used only if its inner Sharpe ratio beats that of 1/N; of those the best wins, else ``"equal"``.
+    The returned weights are refitted on the whole window.
+    """
+    cutoff = returns.index[-1] - pd.Timedelta(days=cfg.inner_test_days)
+    train, test = returns[returns.index <= cutoff], returns[returns.index > cutoff]
+    best, best_score = "equal", None
+    if len(train) > 1 and len(test) > 1:
+        yardstick = inner_sharpe(test, methods["equal"](train, max_weight, rf), rf)
+        best_score = yardstick
+        for name, method in methods.items():
+            if name == "equal":
+                continue
+            score = inner_sharpe(test, method(train, max_weight, rf), rf)
+            if score > best_score:
+                best, best_score = name, score
+    return best, methods[best](returns, max_weight, rf)
+
+
+class WeightingPolicy:
+    """The engine's weight function: a fixed method or the selection rule, from data before the decision day."""
+
+    def __init__(self, close: pd.DataFrame, tbill: pd.Series, cfg: WeightingConfig, mode: str = "auto") -> None:
+        """``close`` holds split-adjusted closes per ticker; ``tbill`` the annual 3-month bill yield as a fraction."""
+        self.close, self.tbill, self.cfg, self.mode = close, tbill, cfg, mode
+        self.methods = make_methods(cfg)
+        self.choices: dict[date, str] = {}
+
+    def _risk_free(self, as_of: date) -> float:
+        if self.tbill.empty:
+            return 0.0
+        known = self.tbill[self.tbill.index < pd.Timestamp(as_of)].dropna()
+        return float(known.iloc[-1]) if len(known) else 0.0
+
+    def __call__(self, as_of: date, tickers, max_weight: float) -> dict[str, float]:
+        """Target weights of ``tickers``; a stock with a short history takes 1/N, the rest share what is left."""
+        tickers = list(tickers)
+        if not tickers:
+            return {}
+        count = len(tickers)
+        present = [t for t in tickers if t in self.close.columns]
+        window = estimation_window(self.close[present], as_of, self.cfg.window_years) if present else pd.DataFrame()
+        eligible = [t for t in present if window[t].count() >= self.cfg.min_history_days]
+        weights = {t: min(1 / count, max_weight) for t in tickers}
+        choice = "equal"
+        if eligible:
+            returns, rf = window[eligible], self._risk_free(as_of)
+            if self.mode == "auto":
+                choice, fitted = select_method(returns, max_weight, rf, self.methods, self.cfg)
+            else:
+                choice, fitted = self.mode, self.methods[self.mode](returns, max_weight, rf)
+            budget = len(eligible) / count
+            scale = min(1.0, budget / fitted.sum()) if fitted.sum() > 0 else 0.0
+            weights.update({t: float(fitted[t] * scale) for t in eligible})
+        self.choices[as_of] = choice
+        return weights
