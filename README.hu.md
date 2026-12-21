@@ -166,7 +166,7 @@ Hat súlyozási módszer (1/N, inverz volatilitás, HRP, minimum variancia, max 
 | B3 SPY | 96,16% | 8,29% |
 
 - Egyik súlyozási módszer sem verte egyértelműen az 1/N-t; a módszerek sorrendje megfordult a tesztévek és a held-out év között.
-- A trailing stop számít a legtöbbet: 5% +0,2%, 10% +23,9%, 20% +56,1%, nincs +60,0% (tesztévek). Csak egész részvény: -3,3% (69% tétlen készpénz ekkora számlánál).
+- A trailing stop számít a legtöbbet: 5% +0,2%, 10% +23,9%, 20% +56,1%, nincs +60,0% (tesztévek). Csak egész részvény: -5,3% (71% tétlen készpénz ekkora számlánál).
 - Egyik változat sem veri a B3-at a tesztéveken, ezért a specifikáció éles indítási feltételei szerint a pénz az ETF-be megy, a rendszer pedig paper módban fut.
 
 ## Felelősségkizárás

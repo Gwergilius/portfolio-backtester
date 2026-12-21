@@ -65,8 +65,8 @@ The full table of the 22 variants is in `output/m3/report_tables.md` (generated 
 **Other dimensions.**
 - Recalibration every 6 months +12.9%, every year +23.9%, every 2 years +27.5%: this ordering comes from the selection rule, not from the frequency. In the 6-month variant the rule chose a method other than 1/N at 6 of 12 recalibrations (max Sharpe three times, HRP, minimum variance, inverse volatility), and those picks did worse; the variant also traded less (629 trades against 703), so costs are not the cause. Re-run afterwards with 1/N fixed (a check, not one of the 22 variants, and not used for any choice), the returns are 6 months +28.8%, 1 year +24.6%, 2 years +27.4% (without a stop +79.2%, +71.6%, +87.5%): no pattern, differences of the size of noise.
 - Band: none +25.3%, 10% +21.7%, 25% +23.9%, 50% +25.0%: no effect worth a conclusion.
-- Monthly deposit (50-400 thousand HUF): +29.6% to +26.9% total return (time-weighted), almost flat; the average cash share rises from 17% to 24% because at most 3 buys a month limit how fast a deposit is invested.
-- Whole shares only: **-3.3%**, with 69% of the money idle. At about USD 100 per stock in a HUF 1 M account many shares are unaffordable; fractional shares are essential at this size.
+- Monthly deposit (50-400 thousand HUF): +29.6% to +26.9% total return (time-weighted), almost flat; the average cash share rises from 17% to 24% because at most 3 buys a month limit how fast a deposit is invested. Each deposit and tax variant is compared with a SPY run that has the same deposits and the same tax, so against its own SPY the deposit variants trail by 75.3 to 84.1 points.
+- Whole shares only: **-5.3%**, with 71% of the money idle (purchases and sales in whole real shares, counted across splits). At about USD 100 per stock in a HUF 1 M account many shares are unaffordable; fractional shares are essential at this size.
 - Dividend tax 15% instead of 30%: +25.9% (+2 points).
 
 ![Total return by recalibration period][fig-recalibration]
@@ -99,7 +99,7 @@ The ranking of the methods is the opposite of the test years: HRP, Michaud and m
 - **Assumptions:** slippage 0.05%; Yahoo for FX and the 3-month bill (the ECB file served was stale, FRED refused the download); B1 uses the MNB yield file instead of the ÁKK reference yield; B2 accrues the discount rate on a 360-day basis; the R1 ticker mapping is a draft with ETF proxies.
 - **Universe coverage:** M1 has known gaps; stocks without data stay cash and are listed in the warnings.
 - **Max Sharpe and Michaud use a lowered risk-free rate:** the specification asks for a rate below every estimated return, and with about 30 stocks the lowest 3-year mean is usually strongly negative, so the rate is replaced by that minimum (minus 0.1 point) instead of the bill yield. These two rows therefore describe a portfolio closer to minimum variance than to the textbook tangency portfolio. A different reading (lower the rate only when it exceeds the highest estimated return) would change these rows and the 2021 choice; it was not applied because the held-out year had already been run.
-- **The whole-share variant is pessimistic:** a stock whose budget buys less than one share is skipped, and there is no substitute stock or one-share purchase, so 69% of the money sat idle. It shows that fractional shares matter at this account size, not the size of the loss with a smarter whole-share rule.
+- **The whole-share variant is pessimistic:** a stock whose budget buys less than one share is skipped, and there is no substitute stock or one-share purchase, so 71% of the money sat idle. It shows that fractional shares matter at this account size, not the size of the loss with a smarter whole-share rule.
 - **No statistical tests** of the differences; with 6 years of data the Sharpe ratios are very uncertain.
 
 ## Conclusion

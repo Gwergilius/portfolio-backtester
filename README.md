@@ -166,7 +166,7 @@ Six weighting methods (1/N, inverse volatility, HRP, minimum variance, max Sharp
 | B3 SPY | 96.16% | 8.29% |
 
 - No weighting method clearly beat 1/N; the ranking of the methods reversed between the test years and the held-out year.
-- The trailing stop matters most: 5% +0.2%, 10% +23.9%, 20% +56.1%, none +60.0% (test years). Whole shares only: -3.3% (69% idle cash at this account size).
+- The trailing stop matters most: 5% +0.2%, 10% +23.9%, 20% +56.1%, none +60.0% (test years). Whole shares only: -5.3% (71% idle cash at this account size).
 - No variant beats B3 on the test years, so by the specification's go-live conditions the money goes into the ETF and the system stays in paper mode.
 
 ## Disclaimer
