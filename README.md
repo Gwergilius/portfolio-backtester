@@ -1,6 +1,7 @@
 <!-- Hyperlinks -->
 [spec]: specification.md
 [plan-m1]: docs/superpowers/plans/2026-12-03-m1-data-and-universe.md
+[plan-m2]: docs/superpowers/plans/2026-12-21-m2-simulator-and-benchmarks.md
 [readme-hu]: README.hu.md
 [sp500-repo]: https://github.com/fja05680/sp500
 [project-doc]: docs/project-document.md
@@ -13,13 +14,14 @@
 
 Compares monthly-investment strategies on a point-in-time universe of US stocks, against government bills and an index ETF, with the costs and taxes of a Hungarian long-term investment account (TBSZ).
 
-**Status:** the lecture 9 homework backtest is done ([homework](homework/lecture-09/README.md)), and so is the lecture 10 dividend screen ([homework](homework/lecture-10/README.md)); the M1 universe is planned.
+**Status:** the lecture 9 homework backtest is done ([homework](homework/lecture-09/README.md)), and so is the lecture 10 dividend screen ([homework](homework/lecture-10/README.md)); the M1 universe and the M2 simulator, benchmarks and metrics are done (results below).
 
 ## Documents
 
 - [Project document (status, schedule)][project-doc]
 - [Project specification][spec]
 - [M1 implementation plan: data and universe][plan-m1]
+- [M2 implementation plan: simulator, benchmarks, metrics][plan-m2]
 
 ## Setup
 
@@ -93,6 +95,53 @@ Coverage after switching `Financials` and `Real Estate` to net income instead of
 Predecessor symbols (`config/price_predecessors.csv`: APTV←DLPH, WYND←WYN, ANDV←TSO, AABA←YHOO, BHGE←BHI) fill the price history before a ticker rename; `no_price` fell from 0.17% to 0.09%, the total stays **7.8%**. Decision (2026-12-17): the 7.8% is accepted as the M1 coverage and no estimated debt tags are introduced, so the input data stay free of estimates. Not covered: IR and STI (ticker reuse by a different company), genuinely new spin-offs (CTVA, VLTO, SOLV, Q, FDXF, SATS).
 
 After the CIK overrides for reorganized holding companies (multi-CIK merge keeps predecessor filings only from before the successor's first filing; 2026-12-17): `missing_data` 7.6%, any of the four codes **7.8%** (was 8.8%). Still above the 5% limit; the remaining gap is mostly stale debt tags and missing capex tags.
+
+## M2 results: simulator, benchmarks, metrics
+
+Command (needs `.env`, the M1 universe files in `output/full` and the cached data):
+
+```powershell
+python -m backtester.cli backtest --universe output/full --period test --out output/m2
+python -m backtester.cli backtest --universe output/full --period heldout --out output/m2
+```
+
+Run on 2026-12-21. Every run starts with HUF 1,000,000 and **no monthly deposit** (the specification's default, so deposits do not distort the returns); the `-D` columns add HUF 100,000 a month. Weights are 1/N with the 15% cap (the weighting methods are M3). Full tables, the orders of every run and the warnings are written to `output/m2` (git-ignored). Money is computed in EUR; the table shows HUF.
+
+**Test years 2020-01-02 to 2025-12-31** (return = time-weighted, XIRR = money-weighted, per year):
+
+| | P1 (10% stop) | P0 (no stop) | B1 DKJ | B2 USD bill | B3 SPY |
+|---|---:|---:|---:|---:|---:|
+| Final value, HUF | 1,452,026 | 2,000,327 | 1,325,668 | 1,314,496 | 2,286,807 |
+| XIRR | 3.73% | 9.42% | 2.17% | 2.02% | 11.88% |
+| Total return | 24.56% | 71.59% | 13.72% | 12.76% | 96.16% |
+| Maximum drawdown | -27.39% | -33.07% | -21.46% | -13.58% | -33.40% |
+| Average cash share | 16.78% | 0.87% | 0% | 0% | 0.11% |
+| Fees, EUR (commission, conversion, TBSZ) | 587.31 | 425.81 | 0 | 0 | 381.75 |
+
+With HUF 100,000 a month (total deposits HUF 8.1 M): P1-D 9,588,443, B1-D 10,001,240, B2-D 9,028,713, B3-D 13,495,386 (final HUF); XIRR 3.80%, 5.01%, 2.07%, 13.65%.
+
+**Held-out year 2026-01-02 to 2026-12-15** (one year in one market regime: an example, not proof):
+
+| | P1 | P0 | B1 | B2 | B3 | R1 replay |
+|---|---:|---:|---:|---:|---:|---:|
+| Final value, HUF | 1,039,823 | 1,007,962 | 1,057,073 | 1,083,373 | 1,038,919 | 999,133 |
+| XIRR | 8.86% | 5.34% | 10.77% | 13.67% | 8.76% | 4.37% |
+| Total return | 8.38% | 5.06% | 10.18% | 12.92% | 8.29% | 4.14% |
+| Maximum drawdown | -5.15% | -7.21% | -5.10% | -3.29% | -9.96% | -18.86% |
+
+The partner statement's actual result is -1.05% (EUR, same year). The R1 column replays the statement's holdings as a fixed portfolio with our costs and dividends, so only the total return is comparable and the gap to the actual figure is expected.
+
+What the first numbers say, and what they do not:
+
+- The 10% trailing stop cost return in the test years (P1 +24.6% against P0 +71.6%): 751 trades against 91, and 17% of the money idle on average. It cut the drawdown only from -33% to -27%. Neither beat SPY.
+- The TBSZ monthly fee (HUF 2,000) is large next to a HUF 1 M account: about EUR 382 in six years for B3 alone (B1 and B2 carry no fee).
+- Provisional until reviewed: the slippage of 0.05% is an assumption of the plan; the R1 ticker mapping (`config/partner_reference_tickers.csv`, with ETF proxies) is a draft that the user must verify; 1/N weights stand in for the M3 weighting methods; the M1 universe has known coverage gaps (see the data checks above).
+- Data sources that differ from the specification: the ECB file served here ended in 2010, so EUR/USD and EUR/HUF come from Yahoo; FRED refused the download, so the 3-month bill rate comes from Yahoo `^IRX`; B1 uses the MNB yield file instead of the ÁKK reference yield. Cached prices and dividends were refreshed to 2026-12-15 for the held-out run (41 tickers); splits were not.
+- A stopped stock is bought back on the next decision day from its own sale proceeds; these rebuys are not counted in the limit of 3 buys a month (decided by the user and written into the specification).
+- B2 accrues the 3-month bill's discount rate on a 360-day basis, which slightly understates its yield.
+- Warnings: the runs produced no warnings (`warnings_*.txt` are empty).
+
+M2 acceptance (specification chapter 11): the hand-computed example matches (`tests/test_sim_engine_core.py`), stop and rebalancing are tested (`tests/test_sim_engine_stop.py`, `tests/test_sim_engine_portfolio.py`), and P1 and the benchmarks are in one table with the same metrics.
 
 ## Disclaimer
 

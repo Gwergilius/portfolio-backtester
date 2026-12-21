@@ -22,12 +22,12 @@
 |---|---|
 | Type | Exam project (trading-robot development with Python), then personal use |
 | Date | 2026-12-03 |
-| Status | Approved (2026-12-03); broker changed from XTB to IBKR (2026-12-03); refined 2026-12-17: portfolio frame, yearly recalibration, trailing stop |
+| Status | Approved (2026-12-03); broker changed from XTB to IBKR (2026-12-03); refined 2026-12-17: portfolio frame, yearly recalibration, trailing stop; 2026-12-21: monthly deposit optional, default 0 |
 | Working title | Portfolio backtester |
 
 ## 1. Goal
 
-**Core question:** if I invest in US stocks with HUF 1,000,000 up front and HUF 100,000 a month, on a TBSZ account at Interactive Brokers (IBKR), does a yearly recalibrated, weighted portfolio protected by a 10% trailing stop beat, after costs and taxes, the one-year Hungarian treasury bill (DKJ), an index ETF and the partner's reference portfolio?
+**Core question:** if I invest HUF 1,000,000 up front in US stocks (optionally topped up monthly, default none), on a TBSZ account at Interactive Brokers (IBKR), does a yearly recalibrated, weighted portfolio protected by a 10% trailing stop beat, after costs and taxes, the one-year Hungarian treasury bill (DKJ), an index ETF and the partner's reference portfolio?
 
 TBSZ is the Hungarian long-term investment account: gains are tax-free after five years.
 
@@ -77,10 +77,10 @@ Every fee and tax rate is a configuration parameter, never hard-coded.
 ## 3. Investment model
 
 - **Initial deposit:** HUF 1,000,000 on the first trading day of the run.
-- **Monthly deposit:** on the first trading day of each month, base case HUF 100,000.
+- **Monthly deposit (optional):** on the first trading day of each month, a configurable amount. **Default: 0**, so that deposits do not distort the measured returns. The monthly decision day exists even without a deposit: stop proceeds and dividends are invested then. HUF 100,000 a month is an experiment (P1-D, 7.4).
 - **Fractional shares:** orders are for an amount, not a share count. A whole-share run is kept for comparison.
-- **Fees:** each month I pay the larger of the commissions and the TBSZ monthly fee; the conversion fee comes on top. At HUF 100,000 a month, HUF 2,000 is 2% of the deposit.
-- **Few orders:** at most 3 buys per decision from the monthly deposit. The initial purchase, the yearly recalibration and stop sales are exempt.
+- **Fees:** each month I pay the larger of the commissions and the TBSZ monthly fee; the conversion fee comes on top. The fee does not depend on deposits; at HUF 100,000 a month it is 2% of the deposit, with no deposit it is a pure running cost on the account.
+- **Few orders:** at most 3 buys per decision from the monthly deposit and the cash on hand. The initial purchase, the yearly recalibration, stop sales and the **rebuy of a stopped stock** are exempt; a rebuy spends at most its own stop-sale proceeds.
 - **Execution:** the signal is computed from the closing price of the decision day, the fill happens at the **next day's opening price**, with slippage.
 - **Cash:** earns no interest (conservative assumption).
 - **Currency:** the money is available in forint and is converted to the currency of what is bought (USD or EUR), at a cost. Hungarian government paper has no conversion cost. Computed in EUR; the report also shows the final value in HUF.
@@ -90,7 +90,7 @@ Every fee and tax rate is a configuration parameter, never hard-coded.
 
 1. **Yearly recalibration.** On the first trading day of each year (and at the start) the **composition** (4.2) and the **weights** (5.2) are recomputed, using only data known by then. This is the target portfolio for one year.
 2. **10% trailing stop.** If a position's close falls 10% below the highest close since purchase, the whole position is sold at the next opening price. The proceeds stay in cash until the next monthly deposit day. There the stock may be bought back to its target weight if it is still in the target portfolio; the peak then starts anew. Prices are split-adjusted closes without dividends.
-3. **Keeping the weights.** The monthly deposit first buys the underweight stocks (at most 3, by largest shortfall against target). A sale happens only when a stock's weight exceeds its target by more than **25% of the target** (for example a 4% target above 5%). A relative band is used because with 20–30 stocks a fixed 5-percentage-point band would never trigger. At the yearly recalibration the portfolio is fully aligned to the new target weights (including selling stocks that dropped out).
+3. **Keeping the weights.** The monthly cash (deposit, dividends) first buys the underweight stocks (at most 3, by largest shortfall against target); a stopped stock is bought back on the next decision day from its own proceeds, outside that limit. A sale happens only when a stock's weight exceeds its target by more than **25% of the target** (for example a 4% target above 5%). A relative band is used because with 20–30 stocks a fixed 5-percentage-point band would never trigger. At the yearly recalibration the portfolio is fully aligned to the new target weights (including selling stocks that dropped out).
 4. **A no-stop variant (P0)** is run alongside for comparison.
 
 ### Risk limits (defaults, configurable)
@@ -154,13 +154,15 @@ A held stock that does not make the new list at the yearly recalibration is **so
 
 ### 5.1 Core strategy (P1)
 
-**Buy and hold with a 10% trailing stop and weight maintenance.** Composition and weights are recomputed yearly (4.2, 5.2), buys come from the monthly deposit, and the stop and rebalancing work as in chapter 3. Comparison variants:
+**Buy and hold with a 10% trailing stop and weight maintenance.** Composition and weights are recomputed yearly (4.2, 5.2), buys come from the initial amount and the monthly cash, and the stop and rebalancing work as in chapter 3. Comparison variants:
 
 | # | Variant | Difference |
 |---|---|---|
 | P1 | core strategy | 10% trailing stop |
 | P0 | no stop | no stop, the rest identical |
-| P1-A | initial amount only | HUF 1 M, no monthly deposit; same conditions as the partner statement (R1) |
+| P1-D | with monthly deposit | as P1, plus HUF 100,000 a month; the old base case |
+
+P1 itself has no monthly deposit, so it has the same conditions as the partner statement (R1).
 
 ### 5.2 Weighting method (lecture 12)
 
@@ -207,13 +209,13 @@ The original strategies are optional extensions after the core is done. Their fr
 
 ## 6. Benchmarks
 
-Each receives the same deposit schedule (HUF 1 M initial, HUF 100,000 monthly), except R1.
+Each receives the same deposit schedule as the run it is compared with (base case: HUF 1 M initial, no monthly deposit), except R1.
 
 | # | Benchmark | Modelling |
 |---|---|---|
 | B1 | One-year Hungarian discount treasury bill (DKJ, HUF) | bought directly with forint, no conversion fee; every deposit buys a 12-month DKJ at that day's ÁKK reference yield, rolled for another 12 months at the then yield at maturity; final value back to EUR |
 | B2 | Short-term EUR or USD government bill | 3-month yield ([FRED][fred-tbill] for USD) |
-| B3 | S&P 500 index ETF, bought monthly | total-return series with the ETF expense ratio and fund-level dividend tax |
+| B3 | S&P 500 index ETF, bought on the deposit days | total-return series with the ETF expense ratio and fund-level dividend tax |
 | R1 | The partner's reference portfolio | the actual result in the partner's statement (below) |
 
 B3 uses fractional shares and the same cost model as the strategies. B1 carries forint exchange-rate risk, so B2 next to it shows how much of a difference is currency effect. **B3 is the real bar:** beating government bills is not enough.
@@ -222,7 +224,7 @@ B3 uses fractional shares and the same cost model as the strategies. B1 carries 
 
 - **Source:** the partner's bank securities statement (closing prices of 2026-12-15), transcribed without personal data into CSV: [holdings][partner-holdings] and [summary][partner-summary]. 20 positions with near-equal weights (2.4–8.5%), heavily US and technology.
 - **Result:** total value at the start of the year EUR 13,581.96, on the statement date EUR 13,439.08, **-1.05%**, in EUR. There were no deposits during the year; the initial amount "worked" all year.
-- **Comparison:** the P1-A run (HUF 1 M initial, no deposits) over the same period, measured in EUR. The return of P1 with monthly deposits is compared by time-weighted return (TWR), which is independent of deposits.
+- **Comparison:** the P1 base run (HUF 1 M initial, no deposits) over the same period, measured in EUR. Runs with monthly deposits (P1-D) are compared by time-weighted return (TWR), which is independent of deposits.
 - **Limits:** the statement gives only two points in time, so only total return is comparable, not volatility or drawdown. The partner's costs, taxes and dividends are unknown; the "start of year" day cannot be identified exactly from the statement (assumed: last trading day of 2025), while our run starts on the first trading day of 2026. As an approximation, replaying the statement's 20 stocks at their closing weights as a fixed portfolio (R1 approximation) gives risk metrics; the report must label this.
 - **Private data:** the original statement holds a private person's details, so the PDF does not go into the repository. The two CSV files hold only securities, quantities, prices and totals (no name, address or account number); the ticker column is hand-entered, marked `ticker_verified = no`, and must be checked before use. `tests/test_partner_reference.py` checks the data for internal consistency.
 
@@ -233,7 +235,7 @@ B3 uses fractional shares and the same cost model as the strategies. B1 carries 
 | Segment | Period | Purpose |
 |---|---|---|
 | Warm-up | 2016 | build indicators |
-| Walk-forward | 2017–2025 | recalibration every January from the previous 3 years; test years 2020–2025, in one continuous run with HUF 1 M initial and monthly deposits |
+| Walk-forward | 2017–2025 | recalibration every January from the previous 3 years; test years 2020–2025, in one continuous run with HUF 1 M initial and no monthly deposit |
 | Held-out test | 2026-01-02 – 2026-12-15 | run once, at the very end; the same period as the partner statement (R1) |
 
 Strategies are compared on the **test years** and the held-out test. The held-out test is one year in one market regime, so the report shows it only as an example next to the test years; on its own it proves nothing.
@@ -246,7 +248,7 @@ Strategies are compared on the **test years** and the held-out test. The held-ou
 
 ### 7.3 Metrics
 
-With regular deposits the textbook CAGR (end value / start value) would be wrong. Therefore:
+With deposits (initial or monthly) the textbook CAGR (end value / start value) would be wrong. Therefore:
 
 - **XIRR** (money-weighted return): what the deposited money earned,
 - **TWR** (time-weighted return): basis for CAGR, volatility, Sharpe, Sortino, Calmar and maximum drawdown,
@@ -265,11 +267,11 @@ Every strategy and benchmark is computed **with the same function**.
 | Trailing stop | none, 5%, 10%, 15%, 20% | 10% |
 | Recalibration period | 6 months, 1 year, 2 years | 1 year |
 | Rebalancing band | none, 10%, 25%, 50% (relative) | 25% |
-| Monthly deposit | 0, 50, 100, 200, 400 thousand HUF | 100 thousand |
+| Monthly deposit | 0, 50, 100, 200, 400 thousand HUF | 0 |
 | Share count | fractional, whole | fractional |
 | Dividend tax | 30%, 15% | 30% |
 
-Instead of the full cross-product, one dimension at a time varies from the base case. "Monthly deposit 0" is P1-A.
+Instead of the full cross-product, one dimension at a time varies from the base case. "Monthly deposit 100 thousand" is P1-D.
 
 ## 8. Live use
 
@@ -292,7 +294,7 @@ Proposed conditions, all at once:
 - maximum drawdown no more than 5 percentage points worse than B3's,
 - at least 3 months of paper trading without a wrong signal.
 
-If none qualifies, the monthly money goes into the ETF and the system keeps running in paper mode.
+If none qualifies, the money goes into the ETF and the system keeps running in paper mode.
 
 ## 9. Structure
 
@@ -321,7 +323,7 @@ Backtest and live mode call **the same** strategy code.
 | Data | Primary | Note |
 |---|---|---|
 | Daily prices, corporate actions | [Alpaca][alpaca-docs] | from 2016; coverage of delisted stocks to verify |
-| Fundamentals | [SEC EDGAR][edgar-api] | with filing dates |
+| Fundamentals | [SEC EDGAR][edgar-api] | with filing dates; historical data exists only here, so the backtests rely on it. A production portfolio build uses Yahoo Finance data where available |
 | Long dividend history | Yahoo Finance (yfinance) | for filters 1–2, spot-checked against EDGAR |
 | Exchange rates | [ECB][ecb-fx] | |
 | Interest rates | [ÁKK][akk], [FRED][fred-tbill] | |
@@ -353,7 +355,7 @@ Score normalisation (for example percentile rank), source of sector classificati
 | # | Content | Done when |
 |---|---|---|
 | M1 | Data and yearly universe | the list of any past 1 January can be produced, with reasons |
-| M2 | Simulator (initial deposit, stop, weight maintenance), P1/P0/P1-A, benchmarks (B1–B3, R1), metrics | the hand-computed example matches; stop and rebalancing are tested; P1 and the benchmarks are comparable |
+| M2 | Simulator (initial deposit, stop, weight maintenance), P1/P0/P1-D, benchmarks (B1–B3, R1), metrics | the hand-computed example matches; stop and rebalancing are tested; P1 and the benchmarks are comparable |
 | M3 | Weighting methods (5.2), experiments, report | comparison tables and charts, with the 2026 held-out test |
 | M4 | Optional extensions (S2–S7) | walk-forward results |
 | M5 | Live mode | yearly list, monthly signal and paper orders work |
@@ -373,7 +375,7 @@ Score normalisation (for example percentile rank), source of sector classificati
 | EDGAR field names differ between companies | field mapping and gap report in M1; a company with gaps is left out |
 | The test period is mostly a rising market | show the 2020 and 2022 declines separately |
 | Many variants tried, a random "winner" | held-out test, report the number of variants |
-| The TBSZ monthly fee is 2% of a small deposit | part of the cost model; before going live compare with a fee-free alternative without fractional shares |
+| The TBSZ monthly fee is high relative to a small deposit (2% at HUF 100,000), and a running cost with none | part of the cost model; before going live compare with a fee-free alternative without fractional shares |
 | Fractional shares turn out not to be available on TBSZ | confirm before going live; the whole-share run shows the effect |
 | ML and genetic parts consume much time | M3 alone is submittable |
 | The test period is a single year (2026), one market regime | shown next to the 2020–2025 test years with sensitivity studies; the report states that one year is not proof |

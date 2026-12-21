@@ -31,9 +31,12 @@ class PriceStore:
         self._bar_loader = bar_loader
         self._split_loader = split_loader
 
-    def bars(self, ticker: str) -> pd.DataFrame:
-        """Unadjusted daily bars (date index, `BAR_COLUMNS`). Empty data raises `EmptyDataError`."""
-        return self._cache.frame(f"prices/{ticker}", lambda: self._stitched_bars(ticker))
+    def bars(self, ticker: str, refresh: bool = False) -> pd.DataFrame:
+        """Unadjusted daily bars (date index, `BAR_COLUMNS`). Empty data raises `EmptyDataError`.
+
+        `refresh=True` reloads from the loader even when cached (for example after the data window grew).
+        """
+        return self._cache.frame(f"prices/{ticker}", lambda: self._stitched_bars(ticker), refresh=refresh)
 
     def _stitched_bars(self, ticker: str) -> pd.DataFrame:
         """Own bars, preceded by the predecessor symbol's bars from before the first own bar."""
