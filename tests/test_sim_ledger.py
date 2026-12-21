@@ -122,3 +122,13 @@ def test_a_whole_share_buy_counts_real_shares_by_the_lot():
     led.cash["USD"] = 260.0
     fill = led.buy("A", 260.0, 25.0, 400.0, fractional=False, lot=4.0)
     assert fill.shares == 8.0
+
+
+def test_commission_is_charged_per_real_share_across_a_split():
+    led = ledger_holding("A", shares=4000.0, usd=0.0)  # 1000 real shares at a lot of 4
+    fill = led.sell("A", 4000.0, open_price=25.0, slippage=0.0, lot=4.0)
+    assert fill.commission_usd == pytest.approx(3.5)  # 1000 real shares * 0.0035, not 4000 * 0.0035
+    led = Ledger(COSTS)
+    led.cash["USD"] = 100_000.0
+    bought = led.buy("A", 100_000.0, 25.0, 400.0, lot=4.0)
+    assert bought.commission_usd == pytest.approx(bought.shares / 4 * 0.0035)

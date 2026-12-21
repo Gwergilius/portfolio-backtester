@@ -20,7 +20,7 @@ from backtester.retry import with_retries
 from backtester.settings import Settings, load_settings
 from backtester.sim.benchmarks import etf_result
 from backtester.sim.config import load_run_config, recalibration_calendar_months
-from backtester.sim.experiments import build_variants, run_variants, summarise_variants
+from backtester.sim.experiments import build_variants, config_fingerprint, run_variants, summarise_variants
 from backtester.sim.data import load_fx, load_tbill, split_adjusted
 from backtester.sim.reference import actual_return, load_reference_weights
 from backtester.sim.report_m3 import write_experiment_outputs, write_report_tables
@@ -169,7 +169,7 @@ def _experiments(args, providers: Providers | None, market: SimMarket | None) ->
     lists = load_universe_lists(args.universe) if args.universe.is_dir() else {}
     if not lists:
         raise SystemExit(f"no universe_YYYY-MM.csv files in {args.universe}")
-    if args.period == "heldout" and not (args.out / "variants_test.csv").is_file():
+    if args.period == "heldout" and not (args.out / "fingerprint_test.txt").is_file():
         raise SystemExit("run the experiments on the test years first: the base case is frozen there")
     start, end = PERIODS[args.period]
     if providers is None or market is None:
@@ -180,14 +180,20 @@ def _experiments(args, providers: Providers | None, market: SimMarket | None) ->
         providers = providers or real_providers(settings)
         market = market or real_market(settings)
     config = load_run_config(args.config, start, end)
+    weighting_cfg = load_weighting_config(args.config)
+    fingerprint = config_fingerprint(config, weighting_cfg)
+    frozen = args.out / "fingerprint_test.txt"
+    if args.period == "heldout" and frozen.read_text(encoding="utf-8").strip() != fingerprint:
+        raise SystemExit("the configuration differs from the one of the test-year run: the base case is frozen there")
     months = tuple(sorted({*recalibration_calendar_months(config.recalibration_months), 1, 7}))  # the 6-month variant
     bars, warnings = _load_bars(providers, _universe_tickers(lists, start, end, months=months) | {"SPY"}, end)
     variants = build_variants(config, heldout=args.period == "heldout")
-    results, policies = run_variants(bars, market, lists, config, variants, load_weighting_config(args.config))
+    results, policies = run_variants(bars, market, lists, config, variants, weighting_cfg)
     summaries, b3s = summarise_variants(results, bars, market, config, variants)
     notes = [f"Variants tried: {len(variants)}.", "Every run starts with HUF 1,000,000; the deposit variants add to it."]
     write_experiment_outputs(args.out, args.period, results, summaries, b3s, etf_result(bars, market.fx, config, "SPY"),
                              variants, policies, notes, warnings)
+    (args.out / f"fingerprint_{args.period}.txt").write_text(fingerprint + "\n", encoding="utf-8", newline="\n")
     for warning in warnings:
         print(f"warning: {warning}", file=sys.stderr)
     print(f"wrote {args.out / ('variants_' + args.period + '.csv')}", flush=True)

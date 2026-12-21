@@ -37,8 +37,9 @@ class Ledger:
         """Add forint cash."""
         self.cash["HUF"] += amount
 
-    def _commission(self, shares: float) -> float:
-        return max(self.costs.commission_min_usd, self.costs.commission_per_share * shares)
+    def _commission(self, shares: float, lot: float = 1.0) -> float:
+        """Commission of an order of ``shares`` adjusted shares; the per-share fee counts real shares (``shares / lot``)."""
+        return max(self.costs.commission_min_usd, self.costs.commission_per_share * shares / lot)
 
     def buy(self, ticker: str, budget_usd: float, open_price: float, usdhuf: float,
             fractional: bool = True, lot: float = 1.0) -> Fill | None:
@@ -56,13 +57,14 @@ class Ledger:
         spend = from_usd + converted * (1 - fee)
         price = open_price * (1 + self.costs.slippage)
         shares = (spend - self.costs.commission_min_usd) / price
-        if shares * self.costs.commission_per_share > self.costs.commission_min_usd:
-            shares = spend / (price + self.costs.commission_per_share)
+        per_share = self.costs.commission_per_share / lot  # per adjusted share
+        if shares * per_share > self.costs.commission_min_usd:
+            shares = spend / (price + per_share)
         if not fractional:  # whole shares: pay only for what is bought, the remainder stays cash
             shares = float(math.floor(shares / lot + 1e-9)) * lot  # whole real shares at the purchase date
             if shares <= 0:
                 return None
-            commission = self._commission(shares)
+            commission = self._commission(shares, lot)
             needed = shares * price + commission
             from_usd = min(self.cash["USD"], needed)
             converted = (needed - from_usd) / (1 - fee)
@@ -73,23 +75,25 @@ class Ledger:
             return Fill(ticker, "buy", shares, price, commission, converted * fee, shares * open_price * self.costs.slippage)
         if shares <= 0:
             return None
-        commission = self._commission(shares)
+        commission = self._commission(shares, lot)
         self.cash["USD"] -= from_usd
         self.cash["HUF"] = max(0.0, self.cash["HUF"] - converted * usdhuf)
         self.fx_cost_usd += converted * fee
         self.shares[ticker] = self.shares.get(ticker, 0.0) + shares
         return Fill(ticker, "buy", shares, price, commission, converted * fee, shares * open_price * self.costs.slippage)
 
-    def sell(self, ticker: str, shares: float, open_price: float, slippage: float | None = None) -> Fill:
+    def sell(self, ticker: str, shares: float, open_price: float, slippage: float | None = None,
+             lot: float = 1.0) -> Fill:
         """Sell ``shares`` (at most the position) at the open price minus slippage; proceeds go to USD cash.
 
-        ``slippage`` overrides the cost model's fraction, e.g. 0.0 for a delisting closed at its last close.
+        ``slippage`` overrides the cost model's fraction, e.g. 0.0 for a delisting closed at its last close;
+        ``lot`` is the adjusted shares per real share, for the per-share commission.
         """
         slip = self.costs.slippage if slippage is None else slippage
         shares = min(shares, self.shares.get(ticker, 0.0))
         price = open_price * (1 - slip)
         gross = shares * price
-        commission = min(self._commission(shares), gross)
+        commission = min(self._commission(shares, lot), gross)
         self.cash["USD"] += gross - commission
         remaining = self.shares.get(ticker, 0.0) - shares
         if remaining > 1e-12:

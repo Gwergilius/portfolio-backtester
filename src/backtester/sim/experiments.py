@@ -1,7 +1,9 @@
 """One-dimension-at-a-time experiments around the base case (specification 7.4)."""
 from __future__ import annotations
 
-from dataclasses import dataclass, field, replace
+import hashlib
+import json
+from dataclasses import asdict, dataclass, field, replace
 
 import pandas as pd
 
@@ -54,6 +56,12 @@ def _grid(base: RunConfig | None) -> list[tuple[str, list[tuple[str, str, object
     ]
     return [(name, [(label, key, value) for label, value in values if value != current[key]])
             for name, key, values in dimensions]
+
+
+def config_fingerprint(config: RunConfig, weighting_cfg: WeightingConfig) -> str:
+    """A short hash of every setting of a run except its dates, to tie the held-out run to the test-year run."""
+    settings = {**asdict(replace(config, start=None, end=None)), "weighting": asdict(weighting_cfg)}
+    return hashlib.sha256(json.dumps(settings, sort_keys=True, default=str).encode()).hexdigest()[:16]
 
 
 def build_variants(base: RunConfig | None = None, heldout: bool = False) -> list[Variant]:

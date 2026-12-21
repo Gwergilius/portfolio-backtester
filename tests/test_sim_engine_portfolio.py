@@ -235,3 +235,14 @@ def test_whole_share_recalibration_plans_buys_around_the_rounded_sales():
     buy = next(o for o in orders if o.ticker == "C")
     assert sale.shares == 36.0  # 36.47 planned, whole shares
     assert buy.budget_usd <= 0.5 * total - (850 - 36 * 17) + 1e-9  # the sector room after the rounded sale
+
+
+def test_the_engine_charges_commission_on_real_shares_across_a_split():
+    days = ["2024-01-02", "2024-01-03"]
+    plain = bars([25, 25], [25, 25], days)
+    lot = plain.copy()
+    lot["lot"] = 4.0  # the stock splits 4:1 later: a real share cost 100 on these days
+    costs = CostModel(0.0035, 0.0, 0.0, 0.0, 0.0, 0.0)
+    runs = [run_backtest({"A": frame}, fx(), universe(("2024-01", {"A": "S"})), config(costs=costs, initial_huf=400_000_000.0))
+            for frame in (plain, lot)]
+    assert runs[1].costs_eur["commission"] == pytest.approx(runs[0].costs_eur["commission"] / 4, rel=1e-3)

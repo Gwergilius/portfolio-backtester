@@ -1,4 +1,6 @@
 """The `backtest` command with fake providers (offline)."""
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -136,3 +138,14 @@ def test_universe_tickers_include_the_july_lists_when_asked():
              pd.Period("2021-01", "M"): pd.Series({"C": "S"})}
     assert _universe_tickers(lists, date(2020, 1, 2), date(2021, 12, 31)) == {"A", "C"}
     assert _universe_tickers(lists, date(2020, 1, 2), date(2021, 12, 31), months=(1, 7)) == {"A", "B", "C"}
+
+
+def test_cli_experiments_heldout_requires_the_same_configuration_as_the_test_run(tmp_path, universe_folder, monkeypatch):
+    monkeypatch.setenv("BACKTESTER_DATA_DIR", str(tmp_path / "data"))
+    assert run_experiments(tmp_path, universe_folder, "test") == 0
+    other = tmp_path / "other.yaml"
+    other.write_text(Path("config/default.yaml").read_text(encoding="utf-8").replace("stop: 0.10", "stop: 0.15"), encoding="utf-8")
+    argv = ["experiments", "--universe", str(universe_folder), "--period", "heldout", "--out", str(tmp_path / "out"),
+            "--config", str(other)]
+    with pytest.raises(SystemExit, match="configuration"):
+        main(argv, providers=FakeProviders(), market=fake_market())

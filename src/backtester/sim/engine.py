@@ -204,7 +204,7 @@ class _Engine:
                 shares = float(np.floor(shares / lot + 1e-9)) * lot
                 if shares <= 0:
                     return
-            fill = self.ledger.sell(ticker, shares, opening)
+            fill = self.ledger.sell(ticker, shares, opening, lot=self.lot[ticker][i])
         else:
             fill = self.ledger.buy(ticker, order.budget_usd, opening, self.usdhuf[i], self.config.fractional,
                                     self.lot[ticker][i])
@@ -269,12 +269,14 @@ class _Engine:
             if need_usd <= 1e-9:
                 return
             price = self.open[ticker][i] * (1 - costs.slippage)
+            per_share = costs.commission_per_share / self.lot[ticker][i]  # per adjusted share
             wanted = max((need_usd + costs.commission_min_usd) / price,
-                         need_usd / max(price - costs.commission_per_share, 1e-12))
+                         need_usd / max(price - per_share, 1e-12))
             if not self.config.fractional:  # whole real shares, rounded up so that the fee is covered
                 lot = self.lot[ticker][i]
                 wanted = float(np.ceil(wanted / lot - 1e-9)) * lot
-            fill = self.ledger.sell(ticker, min(wanted, self.ledger.shares[ticker]), self.open[ticker][i])
+            fill = self.ledger.sell(ticker, min(wanted, self.ledger.shares[ticker]), self.open[ticker][i],
+                                    lot=self.lot[ticker][i])
             self._book(fill, _Order(ticker, "sell", "fee"), i)
             need_usd -= fill.shares * fill.price - fill.commission_usd
 
@@ -285,7 +287,7 @@ class _Engine:
             self.state.missing[ticker] = missing
             if missing >= 5:
                 last = self.last_close[ticker][i]
-                fill = self.ledger.sell(ticker, self.ledger.shares[ticker], last, slippage=0.0)
+                fill = self.ledger.sell(ticker, self.ledger.shares[ticker], last, slippage=0.0, lot=self.lot[ticker][i])
                 self._book(fill, _Order(ticker, "sell", "delisted"), i)
                 self.warnings.append(f"{self.days[i].date()}: {ticker} delisted, closed at its last close {last}")
 
