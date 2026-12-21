@@ -1,4 +1,6 @@
 """Tests for the simulator's market data helpers."""
+from datetime import date
+
 import pandas as pd
 import pytest
 import requests
@@ -60,8 +62,8 @@ def test_load_fx_downloads_once_and_caches(tmp_path):
         return "Date,USD,HUF,\n2024-01-02,1.09,388.0,\n"
 
     cache = DataCache(tmp_path)
-    load_fx(cache, download)
-    assert load_fx(cache, download).eurhuf.iloc[0] == 388.0
+    load_fx(cache, download, today=date(2024, 1, 10))
+    assert load_fx(cache, download, today=date(2024, 1, 10)).eurhuf.iloc[0] == 388.0
     assert len(calls) == 1
 
 
@@ -105,3 +107,26 @@ def test_tbill_text_prefers_fred_when_it_answers():
         raise AssertionError("must not be called")
 
     assert fetch_tbill_text(lambda url: "DATE,DTB3\n2024-01-02,5.0\n", yahoo) == "DATE,DTB3\n2024-01-02,5.0\n"
+
+
+STALE_ECB = "Date,USD,HUF,\n2010-02-12,1.36,270.0,\n2010-02-11,1.37,271.0,\n"
+CURRENT_ECB = "Date,USD,HUF,\n2026-12-18,1.07,366.0,\n2026-12-17,1.07,365.0,\n"
+TODAY = date(2026, 12, 21)
+
+
+def yahoo_rates():
+    index = pd.to_datetime(["2020-01-02", "2026-12-18"])
+    return pd.Series([1.12, 1.07], index=index), pd.Series([330.0, 366.5], index=index)
+
+
+def test_load_fx_uses_yahoo_when_the_ecb_file_is_stale(tmp_path):
+    fx = load_fx(DataCache(tmp_path), lambda url: STALE_ECB, yahoo_rates, TODAY)
+    assert fx.eurhuf.index.min() == pd.Timestamp("2020-01-02") and fx.eurhuf.iloc[-1] == 366.5
+    assert fx.eurusd["2020-01-05"] == 1.12  # forward-filled over the weekend
+
+
+def test_load_fx_prefers_a_current_ecb_file(tmp_path):
+    def yahoo():
+        raise AssertionError("must not be called")
+
+    assert load_fx(DataCache(tmp_path), lambda url: CURRENT_ECB, yahoo, TODAY).eurhuf.iloc[-1] == 366.0

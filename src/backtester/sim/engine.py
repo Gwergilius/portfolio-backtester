@@ -96,8 +96,9 @@ class _Engine:
         self.dividend = {t: frame["dividend"].fillna(0.0).to_numpy(float) for t, frame in self.bars.items()}
         self.eurusd = fx.eurusd.reindex(days, method="ffill").to_numpy(float)
         self.eurhuf = fx.eurhuf.reindex(days, method="ffill").to_numpy(float)
-        if np.isnan(self.eurusd).any() or np.isnan(self.eurhuf).any():
-            raise ValueError("exchange rates do not cover the whole run")
+        for rates in (fx.eurusd, fx.eurhuf):  # forward-filling must never hide stale or missing rates
+            if rates.index.min() > days[0] or rates.index.max() < days[-1] - pd.Timedelta(days=7):
+                raise ValueError("exchange rates do not cover the whole run")
         self.usdhuf = self.eurhuf / self.eurusd
         self.ledger = Ledger(config.costs)
         self.state = _State()

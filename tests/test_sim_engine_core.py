@@ -68,3 +68,9 @@ def test_sector_limit_blocks_buys():
     sector_s = shares.reindex(["S1", "S2", "S3"]).fillna(0.0).sum()
     assert sector_s * 10 / 1000 == pytest.approx(0.30)  # the cap binds, the third stock gets nothing
     assert shares["X"] * 10 / 1000 == pytest.approx(0.25)
+
+
+def test_exchange_rates_that_end_before_the_run_are_rejected():
+    stale = fx(start="2023-12-01", end="2023-12-15")  # the run lasts until 2024-01-04
+    with pytest.raises(ValueError, match="exchange rates"):
+        run_backtest(mini_bars(), stale, A_B, config())

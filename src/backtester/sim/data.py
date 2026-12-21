@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from datetime import date
 from io import StringIO
 
 import pandas as pd
@@ -81,9 +82,45 @@ def _cached_text(cache: DataCache, key: str, url: str, download: Callable[[str],
     return cache.json(key, load)["text"]
 
 
-def load_fx(cache: DataCache, download: Callable[[str], str] | None = None) -> FxRates:
-    """ECB reference rates, downloaded once and cached; an empty download is never cached."""
-    return parse_ecb_history(_cached_text(cache, "fx/ecb_history", ECB_URL, download))
+def _yahoo_fx() -> tuple[pd.Series, pd.Series]:
+    """Daily EUR/USD and EUR/HUF closes from Yahoo."""
+    import yfinance as yf
+
+    def close(symbol: str) -> pd.Series:
+        series = yf.Ticker(symbol).history(period="max")["Close"].dropna()
+        series.index = pd.DatetimeIndex(series.index).tz_localize(None).normalize()
+        return series
+
+    return close("EURUSD=X"), close("EURHUF=X")
+
+
+def load_fx(
+    cache: DataCache,
+    download: Callable[[str], str] | None = None,
+    yahoo: Callable[[], tuple[pd.Series, pd.Series]] | None = None,
+    today: date | None = None,
+) -> FxRates:
+    """ECB reference rates, downloaded once and cached; an empty download is never cached.
+
+    A file whose latest day is more than 30 days old is stale (a mirror or proxy can serve an old copy);
+    the Yahoo EUR/USD and EUR/HUF closes, cached too, are used then.
+    """
+    fx = parse_ecb_history(_cached_text(cache, "fx/ecb_history", ECB_URL, download))
+    if fx.eurhuf.index.max() >= pd.Timestamp(today or date.today()) - pd.Timedelta(days=30):
+        return fx
+    fetch = yahoo or _yahoo_fx
+
+    def load() -> dict:
+        eurusd, eurhuf = fetch()
+        return {name: [[day.strftime("%Y-%m-%d"), float(v)] for day, v in series.items()]
+                for name, series in (("eurusd", eurusd), ("eurhuf", eurhuf))}
+
+    document = cache.json("fx/yahoo_fx", load)
+    series = {
+        name: pd.Series([v for _, v in rows], index=pd.to_datetime([d for d, _ in rows])).asfreq("D").ffill()
+        for name, rows in document.items()
+    }
+    return FxRates(eurusd=series["eurusd"], eurhuf=series["eurhuf"])
 
 
 def load_tbill(cache: DataCache, download: Callable[[str], str] | None = None) -> pd.Series:
