@@ -19,9 +19,9 @@
 | | |
 |---|---|
 | Based on | Lecture 11, "Your own project" (slides 54–57): template, schedule, next step |
-| Status as of | 2026-12-17 |
+| Status as of | 2026-12-22 |
 | Detailed description | [Project specification][spec] (approved 2026-12-03) |
-| Short status | The research base and two homework assignments are done; the final project (M1–M5) has not started |
+| Short status | M1–M3 are done and reported ([report](report.md)); no variant beats the S&P 500 ETF, so the system stays in paper mode. M4–M5 are not pursued (section 11) |
 
 ## 1. In one sentence
 
@@ -95,7 +95,7 @@ Prototype result (10 hand-picked stocks, 2016–2026, monthly HUF 100,000, XTB-l
 |---|---|
 | Who am I, what background? | An IT professional managing their own savings (as in the reports); rewrite the final text for your own background. |
 | Motivation | A rule set I actually use monthly: in a TBSZ account, at IBKR, with fractional shares, with Hungarian costs and taxes. |
-| Key results | For now from the prototype: the three timing rules did not beat SPY; costs (mainly the TBSZ monthly fee) take a lot at a small deposit. The final numbers go in after M3. |
+| Key results | Test years 2020–2025: base case +23.9% against SPY +96.2%; 2026 (run once): +8.4% against SPY +8.3%. The 10% trailing stop costs the most return; no weighting method clearly beats 1/N. Details in the [report](report.md). |
 | Benchmark and why | S&P 500 ETF with monthly buying (the real bar), next to Hungarian government paper and a US Treasury bill; QQQ rejected for its technology tilt. |
 | Expected results | A range, not a promise: per the specification, it is also a usable result if no strategy beats the ETF. |
 
@@ -116,8 +116,8 @@ Prototype result (10 hand-picked stocks, 2016–2026, monthly HUF 100,000, XTB-l
 | M1 | Data and point-in-time universe | **done** (merged, PR #1); results in the README |
 | M2 | Simulator, S1, benchmarks, metrics | **done** (PR #3): P1, P0, P1-D, B1–B3 and R1 on the M1 universe; results in the README |
 | M3 | Weighting methods, experiments, report | **done** on branch `feature/m3-weighting-and-report` (not yet merged): six methods and the selection rule, 22+7 variants, [report](report.md) |
-| M4 | S5, S6, S7; ideas: recalibration every 6 months crossed with the weighting, initial capital 1/5/10 M HUF, test period back to 2012 (specification, section 13) | not started |
-| M5 | Live mode (signal, Alpaca paper) | not started |
+| M4 | S5, S6, S7; ideas: recalibration every 6 months crossed with the weighting, initial capital 1/5/10 M HUF, test period back to 2012 (specification, section 13) | not pursued (section 11) |
+| M5 | Live mode (signal, Alpaca paper) | not pursued (section 11) |
 
 For the exam, the specification calls M1–M3 plus at least one M4 strategy sufficient.
 
@@ -147,17 +147,16 @@ For the exam, the specification calls M1–M3 plus at least one M4 strategy suff
 ## 8. Technical status
 
 - **Code:** `src/backtester/`, about 2,000 lines of Python (data, signals, simulator, metrics, tables, charts, report, dividend screen).
-- **Tests:** 114 tests, all passing (pytest run on 2026-12-17).
-- **Repository:** private GitHub repository; the work of lectures 9 and 10 is merged into `main`.
+- **Tests:** 472 tests, all passing (pytest run on 2026-12-22).
+- **Repository:** private GitHub repository; lectures 9 and 10, M1 and M2 are merged into `main`; M3 is on the branch `feature/m3-weighting-and-report`, not yet merged.
 - **Documentation:** every document exists in English and Hungarian ([README][readme]).
 - **Open questions in the specification:** whether fractional shares can be bought in an IBKR TBSZ, the current fees and the real dividend withholding. These must be confirmed with IBKR before going live. Opening the TBSZ in January 2027 is recommended.
 
 ## 9. Next steps
 
-1. **Decide how to execute M1** (the plan awaits this), then start it. First task: measure price coverage of delisted stocks, which decides whether Alpaca suffices as a data source.
-2. **M2:** move the prototype's simulator and metrics onto the point-in-time universe, with a hand-calculated mini-example and an automatic look-ahead test.
-3. **A short lump sum vs. monthly experiment**, so the investment-mode decision is justified.
-4. **Write the text part** (the four questions of slide 53) for the M3 results, with limitations and the final checklist.
+1. **Merge the M3 branch** into `main` and submit the final presentation ([slides and notes](presentation/final-2026-12-22.md)).
+2. **Open questions before any real money:** fractional shares in an IBKR TBSZ, current fees and the real dividend withholding (section 8). The plan is the S&P 500 ETF, not the stock portfolio.
+3. M4 and M5 are not pursued (section 11).
 
 ## 10. Refinements (2026-12-17)
 
@@ -215,5 +214,12 @@ The refined question is narrower and quicker to answer than seven strategies (S1
 - **Trailing stop:** **10%** (long-term, stable stocks); 5/15/20% only as a sensitivity experiment.
 - **Rebalancing band:** instead of the suggested ±5 percentage points, ±25% of the target weight (relative), because with 20–30 stocks 5 points would never trigger.
 - **Enough for the exam:** M1–M3 (M4 is now an optional extension).
+
+## 11. Outcome and decision after M3 (2026-12-22)
+
+- **Result:** on the test years the base case returned +23.9% against +96.2% for the S&P 500 ETF (B3); in the held-out year 2026 +8.4% against +8.3%. By the go-live conditions of the specification no variant qualifies ([report](report.md)).
+- **Why this is not surprising:** optimising a stock portfolio (selection, weighting, stop) is in effect an attempt to rebuild an index, which the index providers do better and at lower cost. The weighting methods did not help, and the stop sold on dips and left money idle.
+- **Decision:** M4 (extra strategies, experiments) and M5 (live mode) are **not pursued**. The money goes into the ETF. The ideas listed in specification chapter 13 stay documented but unscheduled.
+- **What remains valuable:** the point-in-time universe, the cost-aware simulator and one metric code. They can measure any other portfolio, for example a fund manager's, with the same yardstick (the second motivation of the project).
 
 > This document describes the state of a learning project. It is not investment or tax advice.
