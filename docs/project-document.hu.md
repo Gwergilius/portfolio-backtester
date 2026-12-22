@@ -21,9 +21,9 @@
 | | |
 |---|---|
 | Alapja | 11. előadás, „A saját projekted" (54–57. dia): sablon, ütemezés, következő lépés |
-| Állapot kelte | 2026-12-17 |
+| Állapot kelte | 2026-12-22 |
 | Részletes leírás | [Projektspecifikáció][spec] (jóváhagyva 2026-12-03) |
-| Rövid állapot | A kutatási alap és két házi feladat kész; a végső projekt (M1–M5) még nem indult |
+| Rövid állapot | Az M1–M3 kész és riportban összefoglalva ([riport](report.hu.md)); egyetlen változat sem veri az S&P 500 ETF-et, ezért a rendszer paper módban marad. Az M4–M5 nem folytatódik (11. fejezet) |
 
 ## 1. Egy mondatban
 
@@ -97,7 +97,7 @@ A prototípus eredménye (10 kézzel választott részvény, 2016–2026, havi 1
 |---|---|
 | Ki vagyok, milyen háttérrel? | Informatikus, aki a saját megtakarítását kezeli (a riportok szerint); a végleges szöveget te írd át a saját hátteredre. |
 | Motiváció | Olyan szabályrendszert szeretnék, amelyet havonta valóban használok: TBSZ-en, IBKR-nél, törtrészvénnyel, a magyar költségekkel és adókkal. |
-| Legfontosabb eredmények | Egyelőre a prototípusból: a három időzítő szabály nem verte a SPY-t; a költségek (főleg a TBSZ havidíj) kis befizetésnél sokat visznek. A végső számokat M3 után kell beírni. |
+| Legfontosabb eredmények | Teszt évek 2020–2025: az alapeset +23,9%, a SPY +96,2%; 2026 (egyszer futtatva): +8,4%, a SPY +8,3%. A 10%-os trailing stop viszi a legtöbb hozamot; egyik súlyozási módszer sem veri egyértelműen az 1/N-t. Részletek a [riportban](report.hu.md). |
 | Benchmark és indoklás | S&P 500 ETF havi vétellel (a valódi léc), mellette magyar állampapír és amerikai kincstárjegy; a QQQ-t a technológiai túlsúly miatt elvetettem. |
 | Várható eredmény | Tartomány, nem ígéret: a specifikáció szerint az is használható eredmény, ha egyik stratégia sem veri az ETF-et. |
 
@@ -118,8 +118,8 @@ A prototípus eredménye (10 kézzel választott részvény, 2016–2026, havi 1
 | M1 | Adatok és időpont szerinti univerzum | **kész** (beolvasztva, PR #1); eredmények a README-ben |
 | M2 | Szimulátor, S1, benchmarkok, mutatók | **kész** (PR #3): P1, P0, P1-D, B1–B3 és R1 az M1 univerzumon; eredmények a README-ben |
 | M3 | Súlyozási módszerek, kísérletek, riport | **kész** a `feature/m3-weighting-and-report` ágon (még nincs beolvasztva): hat módszer és a kiválasztási szabály, 22+7 változat, [riport](report.hu.md) |
-| M4 | S5, S6, S7; ötletek: félévenkénti újrakalibrálás keresztbe a súlyozással, induló tőke 1/5/10 M Ft, tesztidőszak 2012-ig (specifikáció, 13. fejezet) | nem indult |
-| M5 | Éles mód (jelzés, Alpaca paper) | nem indult |
+| M4 | S5, S6, S7; ötletek: félévenkénti újrakalibrálás keresztbe a súlyozással, induló tőke 1/5/10 M Ft, tesztidőszak 2012-ig (specifikáció, 13. fejezet) | nem folytatódik (11. fejezet) |
+| M5 | Éles mód (jelzés, Alpaca paper) | nem folytatódik (11. fejezet) |
 
 Vizsgára a specifikáció szerint M1–M3 és az M4-ből legalább egy stratégia elég.
 
@@ -149,17 +149,16 @@ Vizsgára a specifikáció szerint M1–M3 és az M4-ből legalább egy stratég
 ## 8. Műszaki állapot
 
 - **Kód:** `src/backtester/`, kb. 2000 sor Python (adat, jelek, szimulátor, mutatók, táblázatok, ábrák, riport, osztalékszűrő).
-- **Tesztek:** 114 teszt, mind sikeres (2026-12-17-i futtatás, pytest).
-- **Repó:** privát GitHub-repó, a `main` ágon a 9. és 10. alkalom munkája is egyesítve van.
+- **Tesztek:** 472 teszt, mind sikeres (2026-12-22-i futtatás, pytest).
+- **Repó:** privát GitHub-repó; a 9. és 10. alkalom, az M1 és az M2 a `main` ágon van; az M3 a `feature/m3-weighting-and-report` ágon, még nincs beolvasztva.
 - **Dokumentáció:** minden dokumentum angolul és magyarul is megvan ([README][readme]).
 - **Nyitott, még le nem zárt kérdések a specifikációban:** az IBKR TBSZ-en vehető-e törtrészvény, az aktuális díjak és az osztalék-levonás tényleges mértéke. Éles indulás előtt ezeket az IBKR-től meg kell erősíteni. A TBSZ-t javasolt 2027 januárjában nyitni.
 
 ## 9. Következő lépések
 
-1. **Döntés az M1 végrehajtási módjáról** (a terv ezt várja), majd az M1 indítása. Az első feladat: a kivezetett papírok árfedettségének mérése, mert ez dönti el, hogy az Alpaca elég-e adatforrásnak.
-2. **M2:** a prototípus szimulátorának és mutatóinak áthelyezése az időpont szerinti univerzumra, kézi mini-példás ellenőrzéssel és automatikus előretekintés-teszttel.
-3. **Egyszeri vs. havi befizetés** rövid kísérlete, hogy a befektetési mód döntése indokolt legyen.
-4. **A szöveges rész** (53. dia négy kérdése) megírása az M3 eredményeire, korlátokkal és végső ellenőrzőlistával.
+1. **Az M3 ág beolvasztása** a `main` ágba, és a záró bemutató leadása ([diák és jegyzetek](presentation/final-2026-12-22.hu.md)).
+2. **Nyitott kérdések éles pénz előtt:** törtrészvény az IBKR TBSZ-en, aktuális díjak és az osztalék-levonás tényleges mértéke (8. fejezet). A terv az S&P 500 ETF, nem a részvényportfólió.
+3. Az M4 és az M5 nem folytatódik (11. fejezet).
 
 ## 10. Finomítások (2026-12-17)
 
@@ -217,5 +216,12 @@ A finomított kérdés szűkebb és gyorsabban megválaszolható, mint a hét st
 - **Trailing stop:** **10%** (hosszú távú, stabil részvények); a 5/15/20% csak érzékenységi kísérlet.
 - **Újrasúlyozási sáv:** a javasolt ±5 százalékpont helyett a célsúly ±25%-a (relatív), mert 20–30 papírnál az 5 pont sosem teljesülne.
 - **Vizsgára elégséges:** M1–M3 (az M4 már opcionális bővítés).
+
+## 11. Eredmény és döntés az M3 után (2026-12-22)
+
+- **Eredmény:** a teszt években az alapeset +23,9%-ot hozott, az S&P 500 ETF (B3) +96,2%-ot; a 2026-os held-out évben +8,4% a +8,3% ellen. A specifikáció éles indulási feltételei szerint egyetlen változat sem alkalmas ([riport](report.hu.md)).
+- **Miért nem meglepő:** egy részvényportfólió optimalizálása (kiválasztás, súlyozás, stop) lényegében egy index újraépítési kísérlete, amit az indexszolgáltatók jobban és olcsóbban csinálnak. A súlyozási módszerek nem segítettek, a stop pedig a visszaesésekben eladott, és a pénz egy része tétlen maradt.
+- **Döntés:** az M4 (kiegészítő stratégiák, kísérletek) és az M5 (éles mód) **nem folytatódik**. A pénz az ETF-be megy. A specifikáció 13. fejezetének ötletei dokumentálva maradnak, ütemezés nélkül.
+- **Ami értékes marad:** az időpont szerinti univerzum, a költségtudatos szimulátor és az egységes mérőkód. Ezekkel bármely más portfólió, például egy alapkezelőé is mérhető ugyanazzal a mércével (a projekt második motivációja).
 
 > Ez a dokumentum tanulási projekt állapotleírása, nem befektetési vagy adótanácsadás.
